@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.2.0 -->
+<!-- Kraut und Rüben · Version 1.3.0 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -532,6 +532,13 @@ dialog{
 }
 dialog::backdrop{background:rgba(20,24,18,.45)}
 dialog .knopfreihe{justify-content:flex-end}
+.zf-liste{max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px}
+.zf-konflikt{border:1px solid var(--linie,#d8d4c8);border-radius:10px;padding:6px 10px 8px;margin:0 0 10px}
+.zf-konflikt legend{font-weight:650;padding:0 4px}
+.zf-konflikt label{display:flex;gap:8px;align-items:flex-start;padding:5px 0;cursor:pointer}
+.zf-konflikt input{margin-top:3px;flex:none}
+dialog .zf-alle{justify-content:flex-start;align-items:center;margin:-4px 0 10px}
+.zf-fehlt{color:var(--rot);font-weight:600;margin:4px 0 0}
 #meldung{
   position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));
   z-index:60;background:var(--gruen-dunkel);color:#fff;padding:10px 16px;border-radius:10px;
@@ -824,13 +831,13 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 <dialog id="dialog"></dialog>
 <div id="meldung" class="verborgen"></div>
 
-<script src="pflanzen.js?v=1.2.0"></script>
+<script src="pflanzen.js?v=1.3.0"></script>
 <script>
 "use strict";
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -2314,6 +2321,234 @@ function abgleichUebernehmen(cfg, entfernt) {
 const datenLeer = d => !d.garten.objekte.length && !d.pflanzungen.length && !d.planungen.length && !d.sorten.length &&
   !d.saatgut.length && !d.rezepte.length && !(d.eigenePflanzen || []).length && !Object.keys(d.pflanzenNotizen || {}).length && !(d.tagebuch || []).length;
 
+/* ---------- Zusammenführen: Änderungen von zwei Geräten vereinen ----------
+   Drei-Wege-Abgleich: „basis“ ist der Stand des letzten gemeinsamen Abgleichs
+   (von GitHub geholt), „hier“ der Stand dieses Geräts, „dort“ der Stand auf GitHub.
+   Listen werden Eintrag für Eintrag über ihre id verglichen, innerhalb eines
+   Eintrags Feld für Feld. Nur was auf beiden Seiten unterschiedlich geändert
+   wurde, ist ein Konflikt; dafür entscheidet „wahl“ (schluessel → "hier"/"dort"). */
+const stabil = v => JSON.stringify(v, (k, w) => w && typeof w === "object" && !Array.isArray(w)
+  ? Object.keys(w).sort().reduce((o, s) => (o[s] = w[s], o), {}) : w);
+const gleich = (a, b) => stabil(a) === stabil(b);
+const istObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const istIdListe = (...ls) => ls.some(l => l && l.length) && ls.every(l => !l || (Array.isArray(l) && l.every(x => istObj(x) && x.id != null)));
+const istObjListe = (...ls) => ls.every(l => !l || (Array.isArray(l) && l.every(x => istObj(x) && x.id == null)));
+const ZF_BEREICHE = {
+  pflanzungen: "Pflanzung", planungen: "Planung", sorten: "Sorte", saatgut: "Saatgut", rezepte: "Rezept",
+  eigenePflanzen: "Eigene Pflanze", tagebuch: "Chronik", "garten.objekte": "Gartenplan",
+  "garten.bereiche": "Gespeicherte Ansicht", einstellungen: "Einstellung", garten: "Gartenplan", pflanzenNotizen: "Notiz",
+};
+const ZF_AUTOMATISCH = new Set(["wetterLog"]);   // Wetterwerte: einfach den Stand von GitHub nehmen
+
+function zusammenfuehren(basis, hier, dort, wahl = {}) {
+  const konflikte = [], liste = new Map();
+  const melde = (schluessel, info) => {
+    let k = liste.get(schluessel);
+    if (!k) { k = { schluessel, felder: [], ...info }; liste.set(schluessel, k); konflikte.push(k); }
+    return k;
+  };
+  const nimm = (schluessel, l, e) => (wahl[schluessel] === "dort" ? e : l);
+
+  // Ein Wert ohne innere Struktur (oder dessen Inneres nicht getrennt zusammengeführt wird)
+  function wert(b, l, e, schluessel, info, feld) {
+    if (gleich(l, e)) return l;
+    if (gleich(b, l)) return e;
+    if (gleich(b, e)) return l;
+    const k = melde(schluessel, info);
+    k.felder.push({ feld, hier: l, dort: e });
+    return nimm(schluessel, l, e);
+  }
+  // Liste von Objekten ohne id (z. B. Ernten): Hinzugefügtes von beiden Seiten behalten, Gelöschtes entfernen
+  function objListe(b = [], l = [], e = []) {
+    const zaehl = a => a.reduce((m, x) => m.set(stabil(x), (m.get(stabil(x)) || 0) + 1), new Map());
+    const zb = zaehl(b), ze = zaehl(e), weg = new Map(), erg = [];
+    for (const [s, n] of zb) if ((ze.get(s) || 0) < n) weg.set(s, n - (ze.get(s) || 0));
+    for (const x of l) { const s = stabil(x); if (weg.get(s)) weg.set(s, weg.get(s) - 1); else erg.push(x); }
+    const zl = zaehl(l);
+    for (const [s, n] of ze) for (let i = (zb.get(s) || 0); i < n; i++) erg.push(JSON.parse(s));
+    // doppelt Hinzugefügtes (auf beiden Seiten gleich neu) nur einmal behalten
+    const ergZ = new Map(), aus = [];
+    for (const x of erg) {
+      const s = stabil(x), erlaubt = Math.max(zl.get(s) || 0, ze.get(s) || 0);
+      ergZ.set(s, (ergZ.get(s) || 0) + 1); if (ergZ.get(s) <= erlaubt) aus.push(x);
+    }
+    if (aus.every(x => typeof x.datum === "string")) aus.sort((x, y) => x.datum.localeCompare(y.datum));
+    return aus;
+  }
+  // Ein Eintrag einer Liste (Pflanzung, Saatgut …): Feld für Feld
+  function eintrag(b, l, e, schluessel, info) {
+    if (gleich(l, e)) return l;
+    if (b && gleich(b, l)) return e;
+    if (b && gleich(b, e)) return l;
+    b = b || {};
+    const erg = {};
+    for (const f of new Set([...Object.keys(l), ...Object.keys(e)])) {
+      let v;
+      if (f === "geaendert") v = [l[f], e[f]].filter(Boolean).sort().pop();   // Zeitstempel: der neuere
+      else if (Array.isArray(l[f]) && Array.isArray(e[f]) && !gleich(l[f], e[f]) && !gleich(b[f], l[f]) && !gleich(b[f], e[f])
+          && istObjListe(b[f], l[f], e[f]) && (l[f].length || e[f].length)) v = objListe(b[f], l[f], e[f]);
+      else v = wert(b[f], l[f], e[f], schluessel, info, f);
+      if (v !== undefined) erg[f] = v;
+    }
+    return erg;
+  }
+  // Liste mit ids: Eintrag für Eintrag
+  function idListe(b = [], l = [], e = [], pfad) {
+    const mb = new Map(b.map(x => [x.id, x])), ml = new Map(l.map(x => [x.id, x])), me = new Map(e.map(x => [x.id, x]));
+    const info = x => ({ bereich: ZF_BEREICHE[pfad] || "Eintrag", pfad, name: zfName(pfad, x) });
+    const ergebnis = new Map();
+    for (const id of new Set([...ml.keys(), ...me.keys()])) {
+      const bi = mb.get(id), li = ml.get(id), ei = me.get(id), s = pfad + "#" + id;
+      if (li && ei) { ergebnis.set(id, eintrag(bi, li, ei, s, info(li))); continue; }
+      const da = li || ei, seite = li ? "dort" : "hier";        // auf dieser Seite gelöscht
+      if (!bi) { ergebnis.set(id, da); continue; }              // neu angelegt
+      if (gleich(bi, da)) continue;                             // gelöscht und auf der anderen Seite unverändert
+      melde(s, { ...info(da), geloescht: seite });              // gelöscht ↔ geändert
+      if (nimm(s, li ? "behalten" : "weg", ei ? "behalten" : "weg") === "behalten") ergebnis.set(id, da);
+    }
+    // Reihenfolge: wie hier, Neues von dort hinter seinem Vorgänger
+    const reihe = l.map(x => x.id).filter(id => ergebnis.has(id));
+    e.forEach((x, i) => {
+      if (!ergebnis.has(x.id) || reihe.includes(x.id)) return;
+      let pos = 0;
+      for (let j = i - 1; j >= 0; j--) { const p = reihe.indexOf(e[j].id); if (p >= 0) { pos = p + 1; break; } }
+      reihe.splice(pos, 0, x.id);
+    });
+    return reihe.map(id => ergebnis.get(id));
+  }
+  // Ein Bereich der Daten (einstellungen, garten, pflanzenNotizen …): Schlüssel für Schlüssel
+  function behaelter(b = {}, l = {}, e = {}, pfad) {
+    const erg = {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(e)])) {
+      const p = pfad + "." + k;
+      let v;
+      if (istIdListe(b[k], l[k], e[k])) v = idListe(b[k], l[k], e[k], p);
+      else if (ZF_AUTOMATISCH.has(pfad)) v = gleich(l[k], e[k]) || e[k] === undefined ? l[k] : e[k];
+      else v = wert(b[k], l[k], e[k], p, { bereich: ZF_BEREICHE[pfad] || "Eintrag", pfad, name: zfName(p, l[k] ?? e[k]) }, null);
+      if (v !== undefined) erg[k] = v;
+    }
+    return erg;
+  }
+
+  basis = basis || {};
+  const daten = {};
+  for (const k of new Set([...Object.keys(hier), ...Object.keys(dort)])) {
+    const b = basis[k], l = hier[k], e = dort[k];
+    let v;
+    if (k === "geaendert") continue;
+    if (k === "schema") v = Math.max(l || 0, e || 0);
+    else if (istIdListe(b, l, e) || (Array.isArray(l) && Array.isArray(e) && !l.length && !e.length)) v = idListe(b, l, e, k);
+    else if (istObj(l) || istObj(e)) v = behaelter(istObj(b) ? b : {}, istObj(l) ? l : {}, istObj(e) ? e : {}, k);
+    else v = wert(b, l, e, k, { bereich: "Daten", pfad: k, name: k }, null);
+    if (v !== undefined) daten[k] = v;
+  }
+  daten.geaendert = new Date().toISOString();
+  return { daten, konflikte };
+}
+
+/* Lesbarer Name eines Eintrags für den Entscheidungs-Dialog */
+function zfName(pfad, x) {
+  const pfl = id => (typeof pflanzeVon === "function" && pflanzeVon(id)?.name) || id || "";
+  if (pfad === "einstellungen.standort") return "Standort";
+  if (pfad === "einstellungen.druckeinkocher") return "Druckeinkochtopf";
+  if (pfad === "garten.raster") return "Rastergröße im Gartenplan";
+  if (pfad.startsWith("pflanzenNotizen.")) return "Notiz zu " + pfl(pfad.slice(16));
+  if (pfad.startsWith("einstellungen.")) return pfad.slice(14);
+  if (!istObj(x)) return pfad;
+  if (pfad === "pflanzungen") return pfl(x.pflanze) + (x.sorte ? " „" + x.sorte + "“" : "") + (x.beetName ? " in " + x.beetName : "") + (x.geplant ? ` (Planung ${x.geplant})` : "");
+  if (pfad === "saatgut") return pfl(x.pflanze) + (x.sorte ? " „" + x.sorte + "“" : "");
+  if (pfad === "sorten") return pfl(x.pflanze) + (x.name ? " „" + x.name + "“" : "");
+  if (pfad === "tagebuch") return (x.datum ? datumKurz(x.datum) + ": " : "") + String(x.text || "").slice(0, 50);
+  return x.name || x.titel || String(x.text || "").slice(0, 50) || "Eintrag";
+}
+const ZF_FELDER = {
+  notiz: "Notiz", sorte: "Sorte", gepflanzt: "Datum", wie: "gesät/gepflanzt", ernten: "Ernten", abgeraeumt: "Abgeräumt",
+  geplant: "Planjahr", bisMonat: "Steht bis", beet: "Beet", beetName: "Beet", punkte: "Lage im Plan", x: "Lage im Plan", y: "Lage im Plan",
+  w: "Größe", h: "Größe", r: "Größe", breite: "Breite", form: "Form", name: "Name", titel: "Titel", text: "Text", datum: "Datum",
+  menge: "Menge", marke: "Marke", jahr: "Jahr", jahrText: "Jahr", bis: "Haltbar bis", herkunft: "Herkunft", leer: "Aufgebraucht",
+  probe: "Keimprobe", bewertung: "Bewertung", zutaten: "Zutaten", zubereitung: "Zubereitung", pflanze: "Pflanze", art: "Art",
+};
+function zfWert(v) {
+  if (v === undefined || v === null || v === "") return "leer";
+  if (typeof v === "boolean") return v ? "ja" : "nein";
+  if (typeof v === "number") return zahl(v, v % 1 ? 1 : 0);
+  if (typeof v === "string") return /^\d{4}-\d{2}-\d{2}$/.test(v) ? datumKurz(v) : "„" + (v.length > 40 ? v.slice(0, 38) + "…" : v) + "“";
+  if (istObj(v) && typeof v.name === "string") return "„" + v.name + "“";
+  if (Array.isArray(v) && v.every(istObj)) return v.length + (v.length === 1 ? " Eintrag" : " Einträge");
+  return "anders";
+}
+function zfBeschreibung(k, seite) {
+  if (k.geloescht) return k.geloescht === seite ? "gelöscht" : "geändert – Eintrag bleibt";
+  const teile = [], gesehen = new Set();
+  for (const f of k.felder) {
+    const name = f.feld ? (ZF_FELDER[f.feld] || f.feld) : "";
+    if (gesehen.has(name)) continue; gesehen.add(name);
+    const w = zfWert(seite === "hier" ? f.hier : f.dort);
+    teile.push(name ? `${name}: ${w}` : w);
+  }
+  return teile.join(" · ");
+}
+
+/* Dialog: für jeden Konflikt eine Fassung wählen. Ergebnis: { schluessel: "hier"|"dort" } oder null */
+function konfliktDialog(konflikte, hierName, dortName) {
+  return new Promise(fertig => {
+    const dlg = $("#dialog");
+    const alle = konflikte.length > 2 ? `<div class="knopfreihe zf-alle"><span class="klein leise">Für alle:</span>
+      <button class="knopf klein" data-alle="hier">${esc(hierName)}</button><button class="knopf klein" data-alle="dort">${esc(dortName)}</button></div>` : "";
+    dlg.innerHTML = `<h2 tabindex="-1" autofocus>Was soll gelten?</h2>
+      <p>${konflikte.length === 1 ? "Ein Eintrag wurde" : konflikte.length + " Einträge wurden"} auf beiden Geräten unterschiedlich geändert. Alles andere ist schon zusammengeführt.</p>
+      ${alle}
+      <div class="zf-liste">${konflikte.map((k, i) => `<fieldset class="zf-konflikt">
+        <legend><span class="leise">${esc(k.bereich)}:</span> ${esc(k.name)}</legend>
+        <label><input type="radio" name="zf${i}" value="hier"> <span><b>${esc(hierName)}</b><br><span class="klein">${esc(zfBeschreibung(k, "hier"))}</span></span></label>
+        <label><input type="radio" name="zf${i}" value="dort"> <span><b>${esc(dortName)}</b><br><span class="klein">${esc(zfBeschreibung(k, "dort"))}</span></span></label>
+      </fieldset>`).join("")}</div>
+      <p class="zf-fehlt verborgen">Bitte bei jedem Eintrag eine Fassung wählen.</p>
+      <div class="knopfreihe"><button class="knopf" data-a="0">Später entscheiden</button><button class="knopf haupt" data-a="1">Übernehmen</button></div>`;
+    $$("[data-alle]", dlg).forEach(k => k.onclick = () => $$(`input[value="${k.dataset.alle}"]`, dlg).forEach(r => r.checked = true));
+    const ende = w => { dlg.close(); fertig(w); };
+    $("[data-a='0']", dlg).onclick = () => ende(null);
+    $("[data-a='1']", dlg).onclick = () => {
+      const wahl = {};
+      konflikte.forEach((k, i) => { const r = $(`input[name="zf${i}"]:checked`, dlg); if (r) wahl[k.schluessel] = r.value; });
+      if (Object.keys(wahl).length < konflikte.length) { $(".zf-fehlt", dlg).classList.remove("verborgen"); return; }
+      ende(wahl);
+    };
+    dlg.oncancel = e => { e.preventDefault(); ende(null); };
+    dlg.showModal();
+  });
+}
+
+/* Basis (Stand des letzten gemeinsamen Abgleichs) von GitHub holen */
+async function abgleichBasis(cfg) {
+  if (!cfg.sha) return null;
+  const r = await gh(cfg, "/repos/" + cfg.repo + "/git/blobs/" + cfg.sha);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(ghFehler(r.status));
+  try { return JSON.parse(b64ein((await r.json()).content)).daten; } catch (e) { return null; }
+}
+/* Zusammenführen, nachfragen, übernehmen. true = fertig (Hochladen folgt), false = später */
+async function abgleichZusammenfuehren(cfg, entfernt) {
+  const basis = await abgleichBasis(cfg);
+  const hier = abgleichDaten(), dort = entfernt.inhalt.daten;
+  let erg = zusammenfuehren(basis, hier, dort);
+  if (erg.konflikte.length) {
+    const wahl = await konfliktDialog(erg.konflikte, "Dieses Gerät" + (cfg.geraet ? ` (${cfg.geraet})` : ""), entfernt.inhalt.geraet || "Anderes Gerät");
+    if (!wahl) return false;
+    erg = zusammenfuehren(basis, hier, dort, wahl);
+  }
+  try { localStorage.setItem(VORHER_SCHLUESSEL, JSON.stringify({ zeit: new Date().toISOString(), daten: D })); } catch (e) {}
+  const geraetEig = { design: D.einstellungen.design, willkommenGesehen: true };
+  D = ergaenzen(erg.daten);
+  Object.assign(D.einstellungen, geraetEig);
+  localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(D));
+  cfg.sha = entfernt.sha; abgleichSpeichern(cfg);               // nächster Durchlauf lädt den gemeinsamen Stand hoch
+  if (typeof G !== "undefined") { G.zurueck = []; G.vor = []; G.auswahl = null; G.pfl = null; G.ecke = null; G.setzen = null; G.auswahlPflanze = null; }
+  zeigen();
+  melden(basis ? "Änderungen von beiden Geräten zusammengeführt." : "Beide Stände zusammengelegt.", { text: "Rückgängig", tun: vorAbgleichZurueck });
+  return true;
+}
+
 /* ---------- Der eigentliche Abgleich ---------- */
 async function abgleichen({ still = true } = {}) {
   if (!abgleichAn()) { statusSetzen("aus"); return; }
@@ -2351,18 +2586,26 @@ async function abgleichen({ still = true } = {}) {
         // Beide Seiten geändert: fragen
         if (AB.konfliktOffen) return;
         AB.konfliktOffen = true; statusSetzen("konflikt", "Beide Geräte haben geändert – bitte entscheiden.");
+        const dort = entfernt.inhalt.geraet || "einem anderen Gerät";
         const wahl = await auswahlDialog({
           titel: ersterAbgleich ? "Welche Daten sollen gelten?" : "Auf zwei Geräten geändert",
           text: (ersterAbgleich
-            ? `Auf GitHub liegen schon Gartendaten (zuletzt von <b>${esc(entfernt.inhalt.geraet || "einem anderen Gerät")}</b>, ${esc(zeitText(entfernt.inhalt.gespeichert))}). Auf diesem Gerät gibt es ebenfalls Daten.`
-            : `Seit dem letzten Abgleich wurde sowohl hier als auch auf <b>${esc(entfernt.inhalt.geraet || "einem anderen Gerät")}</b> (${esc(zeitText(entfernt.inhalt.gespeichert))}) etwas geändert.`) +
-            `<br><br>Welcher Stand soll ab jetzt überall gelten? Der andere bleibt als ältere Version auf GitHub bzw. als Rückgängig-Stand auf diesem Gerät erhalten.`,
+            ? `Auf GitHub liegen schon Gartendaten (zuletzt von <b>${esc(dort)}</b>, ${esc(zeitText(entfernt.inhalt.gespeichert))}). Auf diesem Gerät gibt es ebenfalls Daten.<br><br>Du kannst einen Stand übernehmen oder beide <b>zusammenlegen</b>. Zusammenlegen passt, wenn beide Geräte schon einmal abgeglichen waren. Hast du den Garten auf beiden Geräten getrennt angelegt, entstehen dabei doppelte Beete.`
+            : `Seit dem letzten Abgleich wurde sowohl hier als auch auf <b>${esc(dort)}</b> (${esc(zeitText(entfernt.inhalt.gespeichert))}) etwas geändert.<br><br><b>Zusammenführen</b> übernimmt die Änderungen von beiden Geräten. Nur wenn derselbe Eintrag auf beiden unterschiedlich geändert wurde, fragt die App nach.`) +
+            `<br><br>Was du nicht übernimmst, bleibt als ältere Version auf GitHub bzw. als Rückgängig-Stand auf diesem Gerät erhalten.`,
           optionen: [
-            { wert: "github", text: `Stand von ${entfernt.inhalt.geraet || "GitHub"} übernehmen`, haupt: true },
-            { wert: "hier", text: `Stand von diesem Gerät${cfg.geraet ? ` (${cfg.geraet})` : ""} hochladen` },
+            { wert: "zusammen", text: ersterAbgleich ? "Beide Stände zusammenlegen" : "Zusammenführen", haupt: !ersterAbgleich },
+            { wert: "github", text: `Nur Stand von ${entfernt.inhalt.geraet || "GitHub"} übernehmen`, haupt: ersterAbgleich },
+            { wert: "hier", text: `Nur Stand von diesem Gerät${cfg.geraet ? ` (${cfg.geraet})` : ""} hochladen` },
             { wert: null, text: "Später entscheiden" },
           ],
         });
+        if (wahl === "zusammen") {
+          let fertig = false;
+          try { fertig = await abgleichZusammenfuehren(cfg, entfernt); } finally { AB.konfliktOffen = false; }
+          if (fertig) continue;                              // nächster Durchlauf lädt den gemeinsamen Stand hoch
+          statusSetzen("konflikt", "Noch nicht entschieden – „Jetzt abgleichen“ fragt erneut."); return;
+        }
         AB.konfliktOffen = false;
         if (wahl === "github") { abgleichUebernehmen(cfg, entfernt); statusSetzen("ok"); melden("Stand von GitHub übernommen.", { text: "Rückgängig", tun: vorAbgleichZurueck }); return; }
         if (wahl === "hier") { cfg.sha = entfernt.sha; abgleichSpeichern(cfg); continue; }   // nächster Durchlauf lädt hoch
@@ -4232,7 +4475,14 @@ const SEITEN = {
             <li>Auf dem zweiten Gerät genauso. Hat das zweite Gerät noch keine Daten, holt es sich alles von GitHub.</li>
           </ol>
           <p><b>Im Alltag</b> musst du nichts tun: Die App gleicht beim Öffnen, beim Zurückwechseln in die App und wenige Sekunden nach jeder Änderung ab. Neben der Versionsnummer zeigt ein Wölkchen den Stand: mit <b>✓</b> abgeglichen, ohne Zeichen: Änderung wartet, <b>✕</b> gerade kein Internet (wird nachgeholt), <b>!</b> Fehler, <b>?</b> du musst entscheiden.</p>
-          <p><b>Auf zwei Geräten gleichzeitig geändert?</b> Dann fragt die App, welcher Stand gelten soll. Der andere geht nicht verloren: Auf GitHub bleiben alle früheren Stände in der Versionsgeschichte, und auf dem Gerät gibt es nach dem Übernehmen „Rückgängig“.</p>
+          <p><b>Auf zwei Geräten gleichzeitig geändert?</b> Das passiert, wenn zum Beispiel das Handy im Garten kein Netz hat und du währenddessen am Laptop arbeitest. Dann fragt die App beim nächsten Abgleich, was passieren soll:</p>
+          <ul>
+            <li><b>Zusammenführen</b> (empfohlen): Die Änderungen von beiden Geräten werden übernommen – Eintrag für Eintrag. Auf dem Handy eingetragene Ernten, am Laptop geänderte Notizen, neue und gelöschte Einträge: alles landet im gemeinsamen Stand. Selbst bei derselben Pflanzung gehen Änderungen an verschiedenen Feldern zusammen (z. B. hier die Notiz, dort eine Ernte).</li>
+            <li>Nur wenn <b>derselbe Eintrag auf beiden Geräten unterschiedlich</b> geändert wurde (z. B. zweimal eine andere Notiz) oder auf einem gelöscht und auf dem anderen geändert, zeigt die App diese Einträge mit beiden Fassungen. Du wählst je Eintrag, welche gilt. Bei vielen Einträgen gibt es oben „Für alle“.</li>
+            <li><b>Nur einen Stand übernehmen</b> geht weiterhin: Dann gilt ganz der Stand des einen Geräts.</li>
+          </ul>
+          <p>Verloren geht nichts: Auf GitHub bleiben alle früheren Stände in der Versionsgeschichte, und auf dem Gerät gibt es nach dem Zusammenführen oder Übernehmen „Rückgängig“. Wetterwerte führt die App ohne Nachfrage zusammen.</p>
+          <p><b>Beim allerersten Verbinden</b> eines Geräts, das schon eigene Daten hat, kannst du beide Stände <b>zusammenlegen</b>. Das passt, wenn die Geräte früher schon einmal abgeglichen waren (z. B. nach „Verbindung trennen“). Hast du den Garten auf beiden Geräten getrennt neu angelegt, entstehen dabei doppelte Beete – dann lieber einen Stand übernehmen.</p>
           <p><b>Sicherheit:</b> Der Token liegt nur in diesem Browser auf diesem Gerät – nicht in der App, nicht in Sicherungen, nicht im öffentlichen Repository. Wer nur den Link zur App bekommt, sieht eine leere App. „Verbindung trennen“ löscht den Token vom Gerät; einen verlorenen Token löschst du auf GitHub unter Developer settings.</p>
           <p>„Alle Daten löschen“ trennt den Abgleich auf diesem Gerät automatisch, damit die leeren Daten nicht auf GitHub landen.</p>
         </div></details>
