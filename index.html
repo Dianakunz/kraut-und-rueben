@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.4.0 -->
+<!-- Kraut und Rüben · Version 1.4.1 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -859,7 +859,7 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -3045,6 +3045,7 @@ function planungSeite(main) {
       <label class="pl-jahrwahl">Planung für <select id="pl-jahr" aria-label="Jahr">${jahre.map(x => `<option ${x === PL_JAHR ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       ${beete.length ? `<div class="umschalter" id="pl-saison">${SAISON_NAMEN.map(([k, n]) => `<button data-s="${k}" class="${(G.saison || "jahr") === k ? "an" : ""}">${n}</button>`).join("")}</div>` : ""}
       ${beete.length ? `<label class="schalter-klein"><input type="checkbox" id="pl-vorjahr" ${vorjahrZeigen() ? "checked" : ""}> ${PL_JAHR - 1} einblenden</label>
+      <button class="knopf" id="pl-kalender" title="In den Kalender übertragen">${icon("i-kalender")}<span class="lang"> In den Kalender</span></button>
       <button class="knopf" id="pl-drucken">${icon("i-drucken")}<span class="lang"> Plan drucken</span></button>` : ""}
     </div>`);
   $("#pl-jahr").onchange = e => { PL_JAHR = +e.target.value; G.view = G.view; zeigen(); };
@@ -3054,6 +3055,7 @@ function planungSeite(main) {
   }
   gartenSeite(main, PL_JAHR);
   $("#pl-drucken").onclick = planDrucken;
+  $("#pl-kalender").onclick = kalenderDialog;
   $$("#pl-saison button").forEach(b => b.onclick = () => { G.saison = b.dataset.s; $$("#pl-saison button").forEach(x => x.classList.toggle("an", x === b)); G.pfl = null; planZeichnen(); panelZeichnen(); leisteAktualisieren(); planListeFuellen(); });
   $("#pl-vorjahr").onchange = e => { try { localStorage.setItem("kur-vorjahr", e.target.checked ? "an" : "aus"); } catch (x) {} planZeichnen(); leisteAktualisieren(); };
   const box = document.createElement("div"); box.id = "pl-liste"; box.className = "nicht-drucken";
@@ -3069,8 +3071,7 @@ function planListeFuellen() {
   let html = `<h2 class="pl-ueberschrift">Geplant für ${PL_JAHR}</h2>`;
   if (!liste.length) html += `<div class="karte"><p style="margin:0">Noch nichts geplant. Tippe oben im Plan ein Beet an und dann „＋ Pflanze setzen“. Wenn es so weit ist, übernimmst du Geplantes mit einem Klick als „gepflanzt“ oder „gesät“.</p></div>`;
   else {
-    html += `<div class="karte"><p style="margin:0"><b>${liste.length}</b> ${liste.length === 1 ? "Pflanzung" : "Pflanzungen"} geplant in ${new Set(liste.map(p => p.beet)).size} ${new Set(liste.map(p => p.beet)).size === 1 ? "Beet" : "Beeten"}${anzWarn ? ` · <span class="warn-text">${anzWarn} mit Hinweisen</span>` : " · keine Hinweise"}.</p>
-      <div class="knopfreihe" style="margin:10px 0 0;justify-content:flex-start"><button class="knopf" id="pl-kalender">${icon("i-kalender")} In den Kalender übertragen</button></div></div>
+    html += `<div class="karte"><p style="margin:0"><b>${liste.length}</b> ${liste.length === 1 ? "Pflanzung" : "Pflanzungen"} geplant in ${new Set(liste.map(p => p.beet)).size} ${new Set(liste.map(p => p.beet)).size === 1 ? "Beet" : "Beeten"}${anzWarn ? ` · <span class="warn-text">${anzWarn} mit Hinweisen</span>` : " · keine Hinweise"}.</p></div>
       <div class="karte ch-verlauf">`;
     let monat = null;
     for (const p of liste) {
@@ -3093,7 +3094,6 @@ function planListeFuellen() {
   if (liste.length) html += saatBedarfHTML(liste, PL_JAHR);
   box.innerHTML = html;
   const sb = $("#saat-bedarf", box); if (sb) sb.addEventListener("toggle", () => { SB_OFFEN = sb.open; });
-  const kal = $("#pl-kalender", box); if (kal) kal.onclick = kalenderDialog;
   $$("[data-pl-zeig]", box).forEach(k => k.onclick = () => {
     const p = pflanzung(k.dataset.plZeig); if (!p) return;
     G.pfl = p.id; G.auswahl = p.beet; G.pflPunkt = null;
@@ -4658,7 +4658,7 @@ const SEITEN = {
             <li><b>Datum:</b> Die App schlägt den ersten Pflanz- bzw. Säemonat aus dem Lexikon vor; darunter steht zum Vergleich, was das Lexikon empfiehlt.</li>
             <li><b>Liste unter dem Plan:</b> alles Geplante nach Monaten, mit Hinweisen zu Fruchtfolge, Nachbarn und Abstand. „Im Plan“ zeigt die Stelle, „${icon("i-check")} Übernehmen“ macht daraus eine echte Pflanzung mit dem Datum, das du angibst. Auf der Startseite erscheint ein Hinweis, wenn Geplantes in den nächsten zwei Wochen dran ist.</li>
             <li><b>Termine und Erinnerungen:</b> Aus deinem Plan und dem Lexikon erzeugt die App Termine: <b>Pflanzen und Säen</b> am geplanten Datum, <b>Vorziehen</b> bei Pflanzen, die du als Jungpflanze setzt – so viel früher, wie das Lexikon zwischen Vorziehen und Auspflanzen vorsieht (Tomate: Pflanzen am 15. Mai → Vorziehen ab 15. März), <b>Nachsäen</b> bei Radieschen, Salat & Co. im passenden Abstand nach der geplanten Aussaat (bei Buschbohnen und Spinat der zweite Satz) und den <b>Erntebeginn</b> laut Lexikon (ungefähr, je nach Sorte und Wetter). Was in den nächsten zwei Wochen ansteht, zeigt die Startseite unter „Demnächst laut Plan“; Geplantes, das du noch nicht übernommen hast, bleibt dort mit „seit …“ stehen.</li>
-            <li><b>In den Kalender übertragen:</b> Knopf „${icon("i-kalender")} In den Kalender übertragen“ unter „Geplant für …“. Du wählst den Zeitraum (alle kommenden, nächster Monat, nächste 3 Monate oder ein Planjahr) und welche Arten von Terminen; aufgeklappt kannst du auch einzelne Termine abwählen. Es entsteht eine Datei (.ics). Öffnest du sie, fragt dein Kalender (z. B. Google, Samsung, Apple, Outlook), ob er die Termine übernehmen soll. Klappt das am Handy nicht, kannst du sie am Computer unter calendar.google.com → Einstellungen → „Importieren & Exportieren“ in den Google Kalender laden. Die Termine sind ganztägig; ob dein Handy daran erinnert, stellst du im Kalender ein. Es ist ein Schnappschuss: Änderungen am Plan kommen nicht von selbst in den Kalender. Überträgst du dieselben Termine zweimal, können sie doppelt erscheinen – am besten nur neue Zeiträume übertragen.</li>
+            <li><b>In den Kalender übertragen:</b> Knopf „${icon("i-kalender")} In den Kalender“ oben neben „Plan drucken“. Du wählst den Zeitraum (alle kommenden, nächster Monat, nächste 3 Monate oder ein Planjahr) und welche Arten von Terminen; aufgeklappt kannst du auch einzelne Termine abwählen. Es entsteht eine Datei (.ics). Öffnest du sie, fragt dein Kalender (z. B. Google, Samsung, Apple, Outlook), ob er die Termine übernehmen soll. Klappt das am Handy nicht, kannst du sie am Computer unter calendar.google.com → Einstellungen → „Importieren & Exportieren“ in den Google Kalender laden. Die Termine sind ganztägig; ob dein Handy daran erinnert, stellst du im Kalender ein. Es ist ein Schnappschuss: Änderungen am Plan kommen nicht von selbst in den Kalender. Überträgst du dieselben Termine zweimal, können sie doppelt erscheinen – am besten nur neue Zeiträume übertragen.</li>
             <li><b>Saatgut für die Saison:</b> Unter der Liste klappst du „Saatgut für …“ auf. Die App gleicht ab, was du geplant hast, mit deinem Saatgutvorrat: <b>fehlt im Vorrat</b> (auch wenn nur eine andere Sorte da ist), <b>vorhanden – Keimprobe lohnt sich</b>, <b>vorhanden</b> und <b>als Jungpflanze geplant</b> (nur nötig, wenn du selbst vorziehst). Die Keimfähigkeit wird auf das Frühjahr des Planungsjahres bezogen. Es zählt nur, was geplant ist – aufgebrauchtes Saatgut von Pflanzen, die du nicht planst, erscheint nicht. Die Zahl im roten Kreis sagt, wie viele Punkte zu erledigen sind; Meldungen von selbst gibt es keine.</li>
             <li><b>Drucken:</b> „${icon("i-drucken")} Plan drucken“ druckt den Plan mit einer Liste (oder speichert ihn als PDF). Im Reiter Garten gibt es denselben Knopf für den aktuellen Garten.</li>
           </ul>
