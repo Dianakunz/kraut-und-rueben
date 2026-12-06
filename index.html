@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.3.1 -->
+<!-- Kraut und Rüben · Version 1.4.0 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -532,6 +532,18 @@ dialog{
 }
 dialog::backdrop{background:rgba(20,24,18,.45)}
 dialog .knopfreihe{justify-content:flex-end}
+.termin-liste{list-style:none;margin:0;padding:0}
+.termin-liste li{display:flex;gap:10px;padding:3px 0;align-items:baseline}
+.termin-liste .t-dat{flex:0 0 auto;min-width:64px;font-size:.85rem;color:var(--leise);font-variant-numeric:tabular-nums}
+.termin-liste .t-dat.ueber{color:var(--erde,#8a5a2b);font-weight:600}
+.kx-zeile{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.kx-zeile select{flex:1}
+.kx-arten{display:grid;gap:4px;margin:0 0 10px}
+.kx-arten label,.kx-liste label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.kx-arten input,.kx-liste input{margin-top:3px;flex:none}
+.kx-details summary{cursor:pointer;font-weight:600;margin:0 0 6px}
+.kx-liste{max-height:40vh;overflow:auto;display:grid;gap:3px;padding-right:4px}
+.kx-monat{font-weight:650;margin:8px 0 2px;color:var(--gruen-dunkel)}
 .zf-liste{max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px}
 .zf-konflikt{border:1px solid var(--linie,#d8d4c8);border-radius:10px;padding:6px 10px 8px;margin:0 0 10px}
 .zf-konflikt legend{font-weight:650;padding:0 4px}
@@ -847,7 +859,7 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.4.0";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -3057,7 +3069,8 @@ function planListeFuellen() {
   let html = `<h2 class="pl-ueberschrift">Geplant für ${PL_JAHR}</h2>`;
   if (!liste.length) html += `<div class="karte"><p style="margin:0">Noch nichts geplant. Tippe oben im Plan ein Beet an und dann „＋ Pflanze setzen“. Wenn es so weit ist, übernimmst du Geplantes mit einem Klick als „gepflanzt“ oder „gesät“.</p></div>`;
   else {
-    html += `<div class="karte"><p style="margin:0"><b>${liste.length}</b> ${liste.length === 1 ? "Pflanzung" : "Pflanzungen"} geplant in ${new Set(liste.map(p => p.beet)).size} ${new Set(liste.map(p => p.beet)).size === 1 ? "Beet" : "Beeten"}${anzWarn ? ` · <span class="warn-text">${anzWarn} mit Hinweisen</span>` : " · keine Hinweise"}.</p></div>
+    html += `<div class="karte"><p style="margin:0"><b>${liste.length}</b> ${liste.length === 1 ? "Pflanzung" : "Pflanzungen"} geplant in ${new Set(liste.map(p => p.beet)).size} ${new Set(liste.map(p => p.beet)).size === 1 ? "Beet" : "Beeten"}${anzWarn ? ` · <span class="warn-text">${anzWarn} mit Hinweisen</span>` : " · keine Hinweise"}.</p>
+      <div class="knopfreihe" style="margin:10px 0 0;justify-content:flex-start"><button class="knopf" id="pl-kalender">${icon("i-kalender")} In den Kalender übertragen</button></div></div>
       <div class="karte ch-verlauf">`;
     let monat = null;
     for (const p of liste) {
@@ -3080,6 +3093,7 @@ function planListeFuellen() {
   if (liste.length) html += saatBedarfHTML(liste, PL_JAHR);
   box.innerHTML = html;
   const sb = $("#saat-bedarf", box); if (sb) sb.addEventListener("toggle", () => { SB_OFFEN = sb.open; });
+  const kal = $("#pl-kalender", box); if (kal) kal.onclick = kalenderDialog;
   $$("[data-pl-zeig]", box).forEach(k => k.onclick = () => {
     const p = pflanzung(k.dataset.plZeig); if (!p) return;
     G.pfl = p.id; G.auswahl = p.beet; G.pflPunkt = null;
@@ -3136,13 +3150,192 @@ function saatBedarfHTML(liste, jahr) {
     ${block("Als Jungpflanze geplant", b.jung, e => zeile(e, "nur nötig, wenn du selbst vorziehst" + (e.mitStatus.length ? ` – im Vorrat: ${esc(e.mitStatus.map(x => x.s.sorte || "ohne Sortenname").join(", "))}` : "")), "jung")}
   </details>`;
 }
+
+/* ============================================================
+   TERMINE (1.4): Erinnerungen aus Plan und Lexikon – auf der Startseite und als Kalenderdatei (.ics)
+   ============================================================ */
+const TERMIN_ARTEN = [
+  ["pflanzen", "Pflanzen und Säen laut Plan"],
+  ["vorziehen", "Vorziehen (laut Lexikon)"],
+  ["nachsaeen", "Nachsäen (Folgesaaten)"],
+  ["ernte", "Erntebeginn (laut Lexikon)"],
+];
+const TERMIN_VERB = { gepflanzt: "pflanzen", "gesät": "säen", gesteckt: "stecken" };
+const zwei = n => String(n).padStart(2, "0");
+const isoVon = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+const monatsSpanne = ms => !ms || !ms.length ? "" : ms.length === 1 ? MONATE[ms[0] - 1] : `${MONATE[ms[0] - 1]} bis ${MONATE[ms.at(-1) - 1]}`;
+const appLink = pf => location.origin + location.pathname + "#wissen/pflanze/" + encodeURIComponent(pf.id);
+
+function termineBerechnen() {
+  const roh = [];
+  const add = (art, datum, pf, p, extra = {}) => roh.push({ art, datum, pf, p, jahr: +p.gepflanzt.slice(0, 4), ...extra });
+  const quellen = D.pflanzungen.filter(p => !p.abgeraeumt && objekt(p.beet) && /^\d{4}-\d{2}-\d{2}$/.test(p.gepflanzt || "") && pflanzeVon(p.pflanze));
+  for (const p of quellen) {
+    const pf = pflanzeVon(p.pflanze), j = +p.gepflanzt.slice(0, 4), mo = +p.gepflanzt.slice(5, 7);
+    if (p.geplant) add("pflanzen", p.gepflanzt, pf, p);
+    // Vorziehen: nur bei Jungpflanzen. Vorlauf wie im Lexikon (erster Pflanzmonat minus erster Vorziehmonat),
+    // z. B. Tomate: vorziehen ab März, pflanzen ab Mai → 2 Monate vor dem geplanten Pflanztermin
+    if (p.wie === "gepflanzt" && pf.vorziehen && pf.vorziehen.length && pf.pflanzen && pf.pflanzen.length) {
+      const vorlauf = ((pf.pflanzen[0] - pf.vorziehen[0]) + 12) % 12, d = new Date(p.gepflanzt + "T12:00");
+      if (vorlauf) d.setMonth(d.getMonth() - vorlauf); else d.setDate(d.getDate() - 28);
+      add("vorziehen", isoVon(d), pf, p);
+    }
+    // Erntebeginn: erster Erntemonat nach dem Pflanz-/Säemonat (nicht bei mehrjährigen Pflanzen und Gründüngung)
+    if (pf.ernte && pf.ernte.length && !pf.mehrjaehrig && !pf.gd) {
+      const ms = [...pf.ernte].sort((a, b) => a - b), m = ms.find(x => x > mo);
+      add("ernte", m ? `${j}-${zwei(m)}-01` : `${j + 1}-${zwei(ms[0])}-01`, pf, p);
+    }
+  }
+  // Nachsäen: je Pflanze und Jahr ab der letzten Aussaat (geplant oder echt)
+  const gruppen = new Map();
+  for (const p of quellen) {
+    if (!pflanzeVon(p.pflanze).folgesaat) continue;
+    const k = p.pflanze + "|" + p.gepflanzt.slice(0, 4);
+    (gruppen.get(k) || gruppen.set(k, []).get(k)).push(p);
+  }
+  for (const liste of gruppen.values()) {
+    liste.sort((a, b) => a.gepflanzt.localeCompare(b.gepflanzt));
+    const letzte = liste.at(-1), pf = pflanzeVon(letzte.pflanze), f = pf.folgesaat, j = +letzte.gepflanzt.slice(0, 4);
+    const saison = new Set([...(pf.direktsaat || []), ...(pf.pflanzen || []), ...(pf.vorziehen || [])]);
+    if (!saison.size) continue;
+    const ende = Math.max(...saison);
+    if (f.wochen) {
+      let d = new Date(letzte.gepflanzt + "T12:00");
+      for (let i = 0; i < 40; i++) {
+        d = new Date(d.getTime() + f.wochen[0] * 6048e5);
+        const m = d.getMonth() + 1;
+        if (d.getFullYear() !== j || m > ende) break;
+        if (saison.has(m)) add("nachsaeen", isoVon(d), pf, letzte);
+      }
+    } else if (f.satz2 && !liste.some(p => +p.gepflanzt.slice(5, 7) >= f.satz2[0])) {
+      add("nachsaeen", `${j}-${zwei(f.satz2[0])}-01`, pf, letzte, { satz2: true });
+    }
+  }
+  // Gleiche Termine (Art, Pflanze, Tag) zusammenfassen
+  const zus = new Map();
+  for (const r of roh) {
+    const k = [r.art, r.pf.id, r.datum, r.art === "pflanzen" ? r.p.wie : ""].join("|");
+    const t = zus.get(k) || zus.set(k, { schluessel: k, art: r.art, datum: r.datum, pf: r.pf, jahr: r.jahr, ps: [], satz2: r.satz2 }).get(k);
+    if (!t.ps.includes(r.p)) t.ps.push(r.p);
+  }
+  return [...zus.values()].map(terminTexte).sort((a, b) => a.datum.localeCompare(b.datum) || a.titel.localeCompare(b.titel, "de"));
+}
+function terminTexte(t) {
+  const pf = t.pf, ps = t.ps, eindeutig = a => [...new Set(a.filter(Boolean))];
+  const beete = eindeutig(ps.map(pflBeetName)), sorten = eindeutig(ps.map(p => p.sorte));
+  const sorteText = sorten.length ? ` „${sorten.join("“, „")}“` : "";
+  const zeilen = [];
+  t.nurEcht = ps.every(p => !p.geplant);
+  if (t.art === "pflanzen") {
+    t.titel = `${pf.name}${sorteText} ${TERMIN_VERB[ps[0].wie] || "pflanzen"}`;
+    t.ort = beete.join(", ");
+    zeilen.push(`${beete.length > 1 ? "Beete" : "Beet"}: ${beete.join(", ")}`);
+    const stk = ps.map(p => p.anzahl).filter(Boolean);
+    if (stk.length === ps.length) zeilen.push(`Anzahl: ${stk.reduce((a, b) => a + b, 0)} Stück`);
+    if (pf.abstand) zeilen.push(`Abstand: ${pf.abstand[0]} × ${pf.abstand[1]} cm`);
+    if (ps[0].wie === "gesät" && pf.saattiefe) zeilen.push(`Saattiefe: ${pf.saattiefe}`);
+    ps.filter(p => p.notiz).forEach(p => zeilen.push(`Notiz: ${p.notiz}`));
+  } else if (t.art === "vorziehen") {
+    t.titel = `${pf.name}${sorteText} vorziehen`;
+    const ab = ps.map(p => p.gepflanzt).sort()[0];
+    zeilen.push(`Vorziehen laut Lexikon: ${monatsSpanne(pf.vorziehen)}.`, `Auspflanzen geplant ab ${datumKurz(ab)} (${beete.join(", ")}).`);
+    if (pf.keimung) zeilen.push(`Keimung: ${pf.keimung}`);
+  } else if (t.art === "nachsaeen") {
+    const f = pf.folgesaat;
+    t.titel = t.satz2 ? `${pf.name}: zweiter Satz säen` : `${pf.name} nachsäen`;
+    if (f.text) zeilen.push(f.text);
+    if (f.hinweis) zeilen.push(f.hinweis);
+    zeilen.push(`Bezug: ${ps[0].geplant ? "geplante" : ""} Aussaat am ${datumKurz(ps[0].gepflanzt)} (${pflBeetName(ps[0])}).`.replace("Bezug:  ", "Bezug: "));
+  } else {
+    t.titel = `${pf.name}: Erntezeit beginnt`;
+    zeilen.push(`Ernte laut Lexikon: ${monatsSpanne(pf.ernte)}. Der genaue Zeitpunkt hängt von Sorte, Aussaat und Wetter ab.`, `${beete.length > 1 ? "Beete" : "Beet"}: ${beete.join(", ")}`);
+  }
+  t.zeilen = zeilen;
+  return t;
+}
+
+/* Startseite: was in den nächsten zwei Wochen laut Plan ansteht (Geplantes, das noch nicht übernommen ist, bleibt stehen) */
 function startPlanungHTML() {
-  const j = new Date().getFullYear(), bald = new Date(); bald.setDate(bald.getDate() + 14);
-  const grenze = bald.toISOString().slice(0, 10);
-  const faellig = D.pflanzungen.filter(p => p.geplant === j && !p.abgeraeumt && objekt(p.beet) && (p.gepflanzt || "") <= grenze);
-  if (!faellig.length) return "";
-  return `<p style="margin:8px 0 0"><b>Laut Planung jetzt dran:</b> ${esc(faellig.slice(0, 6).map(p => `${pflanzeVon(p.pflanze)?.name || "?"} (${pflBeetName(p)})`).join(", "))}${faellig.length > 6 ? " …" : ""}
-    <a href="#planung">Zur Planung →</a></p>`;
+  const heute = heuteISO(), bis = isoVon(new Date(Date.now() + 13 * 864e5)), j = +heute.slice(0, 4);
+  const t = termineBerechnen().filter(x => x.datum <= bis
+    && (x.datum >= heute || (x.art === "pflanzen" && x.jahr === j))
+    && !(x.nurEcht && (x.art === "nachsaeen" || x.art === "ernte")));   // dafür gibt es schon „Zeit zum Nachsäen“ und „Erntezeit“
+  if (!t.length) return "";
+  const tag = iso => { const d = new Date(iso + "T12:00"); return `${WOCHENTAGE[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
+  const zeigen = t.slice(0, 6);
+  return `<p style="margin:10px 0 2px"><b>Demnächst laut Plan</b></p>
+    <ul class="termin-liste">${zeigen.map(x => `<li><span class="t-dat${x.datum < heute ? " ueber" : ""}">${x.datum < heute ? "seit " + tag(x.datum) : tag(x.datum)}</span><span>${esc(x.titel)}${x.ort ? ` <span class="leise">· ${esc(x.ort)}</span>` : ""}</span></li>`).join("")}</ul>
+    <p class="klein" style="margin:2px 0 8px">${t.length > 6 ? `und ${t.length - 6} weitere · ` : ""}<a href="#planung">Zur Planung →</a></p>`;
+}
+
+/* Kalenderdatei (.ics) */
+function icsText(termine) {
+  const d8 = x => x.replace(/-/g, ""), naechster = x => { const d = new Date(x + "T12:00"); d.setDate(d.getDate() + 1); return d8(isoVon(d)); };
+  const esc2 = x => String(x || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const falten = l => { const o = []; let cur = "", len = 0; for (const ch of l) { const b = new TextEncoder().encode(ch).length; if (len + b > 73) { o.push(cur); cur = " " + ch; len = 1 + b; } else { cur += ch; len += b; } } o.push(cur); return o.join("\r\n"); };
+  const stempel = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kraut und Rüben//DE", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Kraut und Rüben"];
+  for (const t of termine) {
+    const uid = t.schluessel.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9-]+/g, "-").replace(/-+$/, "") + "@kraut-und-rueben";
+    L.push("BEGIN:VEVENT", "UID:" + uid, "DTSTAMP:" + stempel, "DTSTART;VALUE=DATE:" + d8(t.datum), "DTEND;VALUE=DATE:" + naechster(t.datum));
+    L.push(falten("SUMMARY:" + esc2(t.titel + (t.ort ? " · " + t.ort : ""))));
+    L.push(falten("DESCRIPTION:" + esc2([...t.zeilen, "", "In der App: " + appLink(t.pf)].join("\n"))));
+    L.push("TRANSP:TRANSPARENT", "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.join("\r\n") + "\r\n";
+}
+function kalenderDialog() {
+  const heute = heuteISO(), alle = termineBerechnen().filter(t => t.datum >= heute);
+  if (!alle.length) {
+    fragen({ titel: "Keine kommenden Termine", text: "Für den Kalender braucht die App geplante Pflanzungen mit Datum. Plane im Reiter Planung, was du wann pflanzen oder säen willst.", ja: "OK", nein: null });
+    return;
+  }
+  const aus = new Set(), arten = new Set(TERMIN_ARTEN.map(a => a[0]));
+  const plus = (m) => { const d = new Date(); d.setMonth(d.getMonth() + m); return isoVon(d); };
+  const dlg = $("#dialog");
+  dlg.innerHTML = `<h2 tabindex="-1" autofocus>${icon("i-kalender")} In den Kalender übertragen</h2>
+    <p class="klein">Die App erstellt eine Kalenderdatei (.ics) mit den gewählten Terminen. Öffnest du sie, fragt dein Kalender, ob er sie übernehmen soll.</p>
+    <label class="kx-zeile">Zeitraum <select id="kx-zeit">
+      <option value="alle">Alle kommenden Termine</option><option value="m1">Nächster Monat</option><option value="m3">Nächste 3 Monate</option>
+      ${[...new Set(alle.map(t => t.jahr))].sort().map(j => `<option value="j${j}">Pflanzungen für ${j}</option>`).join("")}</select></label>
+    <div class="kx-arten">${TERMIN_ARTEN.map(([k, n]) => `<label><input type="checkbox" data-art="${k}" checked> <span>${n} <span class="leise klein" data-zahl="${k}"></span></span></label>`).join("")}</div>
+    <details class="kx-details"><summary>Termine ansehen und einzeln abwählen</summary><div id="kx-liste" class="kx-liste"></div></details>
+    <div class="knopfreihe"><button class="knopf" data-a="0">Abbrechen</button><button class="knopf haupt" data-a="1">Datei erstellen</button></div>`;
+  const imZeitraum = () => {
+    const z = $("#kx-zeit", dlg).value;
+    return alle.filter(t => z === "alle" ? true : z === "m1" ? t.datum < plus(1) : z === "m3" ? t.datum < plus(3) : t.jahr === +z.slice(1));
+  };
+  const gewaehlt = () => imZeitraum().filter(t => arten.has(t.art) && !aus.has(t.schluessel));
+  const zeichnen = () => {
+    const z = imZeitraum();
+    TERMIN_ARTEN.forEach(([k]) => { const n = z.filter(t => t.art === k).length; $(`[data-zahl="${k}"]`, dlg).textContent = `(${n})`; });
+    let html = "", monat = "";
+    for (const t of z.filter(t => arten.has(t.art))) {
+      const m = t.datum.slice(0, 7);
+      if (m !== monat) { monat = m; html += `<div class="kx-monat">${MONATE[+m.slice(5) - 1]} ${m.slice(0, 4)}</div>`; }
+      html += `<label><input type="checkbox" data-k="${esc(t.schluessel)}" ${aus.has(t.schluessel) ? "" : "checked"}> <span><b>${+t.datum.slice(8)}.${+t.datum.slice(5, 7)}.</b> ${esc(t.titel)}${t.ort ? ` <span class="leise">· ${esc(t.ort)}</span>` : ""}</span></label>`;
+    }
+    $("#kx-liste", dlg).innerHTML = html || `<p class="leise klein">Keine Termine in dieser Auswahl.</p>`;
+    $$("[data-k]", dlg).forEach(c => c.onchange = () => { c.checked ? aus.delete(c.dataset.k) : aus.add(c.dataset.k); knopf(); });
+    knopf();
+  };
+  const knopf = () => { const n = gewaehlt().length, b = $("[data-a='1']", dlg); b.textContent = n ? `Datei erstellen (${n} ${n === 1 ? "Termin" : "Termine"})` : "Datei erstellen"; b.disabled = !n; };
+  $("#kx-zeit", dlg).onchange = zeichnen;
+  $$("[data-art]", dlg).forEach(c => c.onchange = () => { c.checked ? arten.add(c.dataset.art) : arten.delete(c.dataset.art); zeichnen(); });
+  $("[data-a='0']", dlg).onclick = () => dlg.close();
+  $("[data-a='1']", dlg).onclick = () => {
+    const t = gewaehlt(); if (!t.length) return;
+    const b = new Blob([icsText(t)], { type: "text/calendar" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `kraut-und-rueben-termine-${heute}.ics`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    dlg.close();
+    melden(`${t.length} ${t.length === 1 ? "Termin" : "Termine"} für den Kalender erstellt – Datei öffnen und übernehmen.`);
+  };
+  dlg.oncancel = null;
+  zeichnen();
+  dlg.showModal();
 }
 
 /* ============================================================
@@ -4464,6 +4657,8 @@ const SEITEN = {
             <li><b>Vor- und Nachkultur:</b> Abstand und Nachbarn prüft die App nur, wenn sich zwei Pflanzungen auch zeitlich überschneiden. Endet die eine in dem Monat, in dem die andere beginnt, gilt das als Wechsel. Kommt eine Nachkultur aus derselben Familie an dieselbe Stelle (z. B. Rucola nach Radieschen), weist die Liste darauf hin. Beim Übernehmen fragt die App, ob die Pflanzung, die an der Stelle noch steht, abgeräumt werden soll.</li>
             <li><b>Datum:</b> Die App schlägt den ersten Pflanz- bzw. Säemonat aus dem Lexikon vor; darunter steht zum Vergleich, was das Lexikon empfiehlt.</li>
             <li><b>Liste unter dem Plan:</b> alles Geplante nach Monaten, mit Hinweisen zu Fruchtfolge, Nachbarn und Abstand. „Im Plan“ zeigt die Stelle, „${icon("i-check")} Übernehmen“ macht daraus eine echte Pflanzung mit dem Datum, das du angibst. Auf der Startseite erscheint ein Hinweis, wenn Geplantes in den nächsten zwei Wochen dran ist.</li>
+            <li><b>Termine und Erinnerungen:</b> Aus deinem Plan und dem Lexikon erzeugt die App Termine: <b>Pflanzen und Säen</b> am geplanten Datum, <b>Vorziehen</b> bei Pflanzen, die du als Jungpflanze setzt – so viel früher, wie das Lexikon zwischen Vorziehen und Auspflanzen vorsieht (Tomate: Pflanzen am 15. Mai → Vorziehen ab 15. März), <b>Nachsäen</b> bei Radieschen, Salat & Co. im passenden Abstand nach der geplanten Aussaat (bei Buschbohnen und Spinat der zweite Satz) und den <b>Erntebeginn</b> laut Lexikon (ungefähr, je nach Sorte und Wetter). Was in den nächsten zwei Wochen ansteht, zeigt die Startseite unter „Demnächst laut Plan“; Geplantes, das du noch nicht übernommen hast, bleibt dort mit „seit …“ stehen.</li>
+            <li><b>In den Kalender übertragen:</b> Knopf „${icon("i-kalender")} In den Kalender übertragen“ unter „Geplant für …“. Du wählst den Zeitraum (alle kommenden, nächster Monat, nächste 3 Monate oder ein Planjahr) und welche Arten von Terminen; aufgeklappt kannst du auch einzelne Termine abwählen. Es entsteht eine Datei (.ics). Öffnest du sie, fragt dein Kalender (z. B. Google, Samsung, Apple, Outlook), ob er die Termine übernehmen soll. Klappt das am Handy nicht, kannst du sie am Computer unter calendar.google.com → Einstellungen → „Importieren & Exportieren“ in den Google Kalender laden. Die Termine sind ganztägig; ob dein Handy daran erinnert, stellst du im Kalender ein. Es ist ein Schnappschuss: Änderungen am Plan kommen nicht von selbst in den Kalender. Überträgst du dieselben Termine zweimal, können sie doppelt erscheinen – am besten nur neue Zeiträume übertragen.</li>
             <li><b>Saatgut für die Saison:</b> Unter der Liste klappst du „Saatgut für …“ auf. Die App gleicht ab, was du geplant hast, mit deinem Saatgutvorrat: <b>fehlt im Vorrat</b> (auch wenn nur eine andere Sorte da ist), <b>vorhanden – Keimprobe lohnt sich</b>, <b>vorhanden</b> und <b>als Jungpflanze geplant</b> (nur nötig, wenn du selbst vorziehst). Die Keimfähigkeit wird auf das Frühjahr des Planungsjahres bezogen. Es zählt nur, was geplant ist – aufgebrauchtes Saatgut von Pflanzen, die du nicht planst, erscheint nicht. Die Zahl im roten Kreis sagt, wie viele Punkte zu erledigen sind; Meldungen von selbst gibt es keine.</li>
             <li><b>Drucken:</b> „${icon("i-drucken")} Plan drucken“ druckt den Plan mit einer Liste (oder speichert ihn als PDF). Im Reiter Garten gibt es denselben Knopf für den aktuellen Garten.</li>
           </ul>
