@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.4.1 -->
+<!-- Kraut und Rüben · Version 1.5.0 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -532,6 +532,18 @@ dialog{
 }
 dialog::backdrop{background:rgba(20,24,18,.45)}
 dialog .knopfreihe{justify-content:flex-end}
+.lg-tab-wrap{overflow-x:auto}
+.lg-tab td:first-child{white-space:nowrap;font-weight:600}
+.lg-tab td{vertical-align:top}
+@media (max-width:700px){
+  .lg-tab thead{display:none}
+  .lg-tab tr{display:block;padding:8px 0;border-bottom:1px solid var(--linie,#ddd)}
+  .lg-tab td{display:block;border:0;padding:1px 0}
+  .lg-tab .hm-q{white-space:normal}
+  .lg-tab td[data-l]::before{content:attr(data-l) ": ";color:var(--leise);font-size:.85em}
+}
+.lg-schritte{padding-left:1.3em}
+.lg-schritte li{margin:0 0 6px}
 .termin-liste{list-style:none;margin:0;padding:0}
 .termin-liste li{display:flex;gap:10px;padding:3px 0;align-items:baseline}
 .termin-liste .t-dat{flex:0 0 auto;min-width:64px;font-size:.85rem;color:var(--leise);font-variant-numeric:tabular-nums}
@@ -859,7 +871,7 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.5.0";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -3579,10 +3591,8 @@ const HM_QUELLEN = {
   topagrar: ["top agrar: Seminar zum Fermentieren – Gemüse aus dem Bauerngarten haltbar machen", "https://www.topagrar.com/landleben/kochen-und-backen/seminar-zum-fermentieren-das-gemuese-aus-dem-bauerngarten-haltbar-machen-13369206.html"],
   usda: ["Colorado State University Extension: Bohnen einkochen (nach USDA-Einkochtabellen)", "https://apps.chhs.colostate.edu/preservesmart/produce/canning/beans-greenwax"],
   test_doe: ["Stiftung Warentest: Obst und Gemüse dörren", "https://www.test.de/Doerrgeraete-im-Test-Korinthenmacher-auf-dem-Pruefstand-5074567-0/"],
-  oeko_kart:["Öko-Test: Kartoffeln richtig lagern", "https://www.oekotest.de/essen-trinken/Kartoffeln-richtig-lagern-Keller-Kuehlschrank-oder-Kartoffeltopf_11474_1.html"],
-  dpa_lag:  ["dpa/Volksstimme (Okt. 2026): Keller, Erdmiete und mehr – Gemüse richtig lagern", "https://www.volksstimme.de/leben/haus-und-garten/reiche-ernte-wie-lagere-ich-mein-gemuse-richtig-4333703"],
 };
-const hmQ = (...k) => `<span class="hm-q">(${k.map(x => `<a href="${HM_QUELLEN[x][1]}" target="_blank" rel="noopener">${esc(HM_QUELLEN[x][0].split(":")[0])}</a>`).join(", ")})</span>`;
+const hmQ = (...k) => `<span class="hm-q">(${k.map(x => { const q = HM_QUELLEN[x] || LG_QUELLEN[x]; return `<a href="${q[1]}" target="_blank" rel="noopener">${esc(q[0].split(":")[0])}</a>`; }).join(", ")})</span>`;
 
 /* ---------- Haltbarmachen: Inhalte (eigene Worte, Werte aus den Quellen) ---------- */
 const HM_ABSCHNITTE = [
@@ -3646,13 +3656,6 @@ const HM_ABSCHNITTE = [
       <li>Essig allein reicht nach dem BfR nicht sicher aus: Erreger sterben erst bei so viel Säure, dass es meist zu sauer schmeckt. Besser mit <b>Einkochen</b>, Zucker oder Salz kombinieren. ${hmQ("bfr_hm")}</li>
       <li>Als Grenze gilt ein pH-Wert unter 4,6. pH-Angaben aus Tabellen sind laut BfR aber unzuverlässig, weil die Werte stark schwanken. ${hmQ("bfr_bot")}</li>
     </ul>` },
-  { id: "lagern", icon: "i-ernte", titel: "Frisch lagern (Keller, Erdmiete)", html: () => `
-    <ul>
-      <li><b>Kartoffeln:</b> dunkel, kühl, trocken und luftig – und nicht neben Äpfeln oder Birnen, deren Reifegas (Ethylen) sie austreiben lässt. Sehr frühe Sorten sind nicht lagerfähig. ${hmQ("oeko_kart")}</li>
-      <li><b>Möhren, Pastinaken, Rettich, Kohlrabi</b> vertragen Temperaturen bis etwa −1 °C. Grün vorher abschneiden. ${hmQ("dpa_lag")}</li>
-      <li><b>Erdmiete</b>, wenn kein Keller da ist: Wurzelgemüse lagenweise in Sand in eine Grube oder Kiste, gegen Frost und Nässe abdecken. ${hmQ("dpa_lag")}</li>
-      <li>Nur unbeschädigtes Gemüse einlagern und regelmäßig nachsehen. ${hmQ("oeko_kart")}</li>
-    </ul>` },
 ];
 
 const HM_WARNUNG = () => `<div class="karte hm-warn"><h2>${icon("i-warnung")} Nicht auf Vorrat: Gemüse, Knoblauch oder Kräuter in Öl</h2>
@@ -3675,12 +3678,10 @@ const HM_PFLANZE = {
   buschbohne: [["Nie roh essen: Gartenbohnen enthalten Phasin, das erst durch Hitze zerstört wird.", "bfr_hm"], ["Einfrieren: blanchiert ca. 9–15 Monate.", "vzs_tk"], ["Einkochen nur unter Druck oder zweimal (1–2 Tage Abstand).", "bfr_bot"]],
   stangenbohne: [["Nie roh essen: Gartenbohnen enthalten Phasin, das erst durch Hitze zerstört wird.", "bfr_hm"], ["Einfrieren: blanchiert ca. 9–15 Monate.", "vzs_tk"], ["Einkochen nur unter Druck oder zweimal (1–2 Tage Abstand).", "bfr_bot"]],
   erbse: [["Einkochen nur unter Druck oder zweimal (1–2 Tage Abstand).", "bfr_bot"], ["Einfrieren: blanchiert.", "vzn_tk"]],
-  knoblauch: [["Nicht in Öl auf Vorrat einlegen (Botulismus-Gefahr).", "bfr_oel"], ["Trocken, kühl und dunkel lagern."]],
-  kartoffel: [["Dunkel, kühl, trocken lagern, nicht neben Äpfeln oder Birnen.", "oeko_kart"], ["Roh nicht einfrieren – sie werden süß.", "oeko_tk"]],
-  moehre: [["Lagern im Keller oder in Sand bis ca. −1 °C, Grün abschneiden.", "dpa_lag"], ["Fermentieren gut möglich.", "vzs_ferm"]],
-  pastinake: [["Lagern im Keller oder in Sand bis ca. −1 °C.", "dpa_lag"]],
-  rettich: [["Lagern im Keller oder in Sand bis ca. −1 °C.", "dpa_lag"]],
-  kohlrabi: [["Kühl lagern bis ca. −1 °C, Blätter abschneiden.", "dpa_lag"], ["Fermentieren gut möglich.", "vzs_ferm"]],
+  knoblauch: [["Nicht in Öl auf Vorrat einlegen (Botulismus-Gefahr).", "bfr_oel"]],
+  kartoffel: [["Roh nicht einfrieren – sie werden süß.", "oeko_tk"]],
+  moehre: [["Fermentieren gut möglich.", "vzs_ferm"]],
+  kohlrabi: [["Fermentieren gut möglich.", "vzs_ferm"]],
   rote_bete: [["Fermentieren gut möglich.", "vzs_ferm"], ["Einkochen nur unter Druck oder zweimal (Gemüse).", "bfr_bot"]],
   kopfkohl: [["Klassisch für Sauerkraut: ca. 20 g Salz pro kg Kohl.", "vzs_ferm"]],
   blumenkohl: [["Einfrieren: blanchiert ca. 8–12 Monate.", "vzs_tk"], ["Fermentieren gut möglich.", "vzs_ferm"]],
@@ -3705,8 +3706,178 @@ function hmHinweise(p) {
   return [];
 }
 
+/* ============================================================
+   VORRAT → LAGERN (1.5): Frisch lagern im Kühlschrank, Keller, in der Erdmiete und im Beet
+   Eigene Worte, Werte aus den Quellen; Quelle steht jeweils dahinter.
+   ============================================================ */
+const LG_QUELLEN = {
+  bmluk:     ["BMLUK Österreich: Lagerung von Obst und Gemüse (A bis Z)", "https://www.bmluk.gv.at/themen/abfall-und-kreislaufwirtschaft/abfallvermeidung/lebensmittel/tipps/obst_gemuese.html"],
+  bmluk_eth: ["BMLUK Österreich: Weitere Tipps zur Lagerung (Ethylen, Kühlschrank)", "https://www.bmluk.gv.at/themen/abfall-und-kreislaufwirtschaft/abfallvermeidung/lebensmittel/tipps/lagerung2.html"],
+  bzfe:      ["BZfE / Ernährung im Fokus (2020): Frisches Gemüse und Obst auf Vorrat kaufen – Lagertabelle", "https://www.bzfe.de/fileadmin/resources/import/pdf/eifonline_gemuese_und_obst.pdf"],
+  bfr_kuehl: ["BfR: Kühlschrank-Studie – wo es im Kühlschrank am kältesten ist", "https://www.bfr.bund.de/cm/429/007_k%C3%BChlschranktemperatur-studie.pdf"],
+  test_kuehl:["Stiftung Warentest: Kühlschrank richtig einräumen", "https://www.test.de/Kuehlschrank-richtig-einraeumen-7-Tipps-wie-Ihre-Lebensmittel-laenger-frisch-bleiben-5796687-0/"],
+  mlr_bw:    ["Ministerium Ländlicher Raum Baden-Württemberg: Flyer Lebensmittel richtig lagern (2026)", "https://mlr.baden-wuerttemberg.de/fileadmin/redaktion/m-mlr/intern/dateien/PDFs/Essen_und_Trinken/2026_Flyer_Lagerung.pdf"],
+  sachsen_wg:["Sächsische Gartenakademie (LfULG): Einlagerung von Wurzelgemüse (Gartentipp 2020)", "https://www.gartenakademie.sachsen.de/download/Einlagerung_von_Wurzelgemuese.pdf"],
+  sachsen_og:["Sächsische Landesanstalt für Landwirtschaft: Obst & Gemüse richtig lagern (2003)", "https://publikationen.sachsen.de/bdb/artikel/15252/documents/18438"],
+  dreschflegel:["Dreschflegel Bio-Saatgut: Infoblatt Gemüselagerung", "https://www.dreschflegel-saatgut.de/infoblaetter/gemueselagerung.pdf"],
+  test_erd:  ["Stiftung Warentest: Ernte lagern – im Erdkühlschrank", "https://www.test.de/Ernte-lagern-Im-Erdkuehlschrank-5221304-0/"],
+  swr_wurzel:["Planet Wissen (SWR): Wurzelgemüse – Tipps zum Lagern", "https://www.planet-wissen.de/gesellschaft/lebensmittel/wurzelgemuese/tipps-zum-lagern-100.html"],
+  dpa_miete: ["dpa/Nordkurier (2022): Knackiges Gemüse aus der Erdmiete", "https://www.nordkurier.de/sonderthemen/schoenes-wohnen-27559/rostock/knackiges-gemuese-aus-der-erdmiete-101096"],
+  dpa_lag:   ["dpa/Volksstimme (Okt. 2026): Keller, Erdmiete und mehr – Gemüse richtig lagern", "https://www.volksstimme.de/leben/haus-und-garten/reiche-ernte-wie-lagere-ich-mein-gemuse-richtig-4333703"],
+  oeko_sand: ["Öko-Test: Sand-Trick für Gemüse – so lässt es sich lange lagern", "https://www.oekotest.de/essen-trinken/Sand-Trick-fuer-Gemuese-So-koennen-Sie-es-lange-lagern_15293_1.html"],
+  oeko_kart: ["Öko-Test: Kartoffeln richtig lagern", "https://www.oekotest.de/essen-trinken/Kartoffeln-richtig-lagern-Keller-Kuehlschrank-oder-Kartoffeltopf_11474_1.html"],
+  oeko_kraut:["Öko-Test: Kräuter richtig lagern und Reste verwerten", "https://www.oekotest.de/essen-trinken/uebriggebliebenes-basilikum-schnittlauch-co-wie-kraeuter-reste-verwertet-werden-koennen_601659_1.html"],
+  tonline:   ["t-online: So halten Obst und Gemüse länger frisch", "https://www.t-online.de/heim-garten/haushaltstipps/id_85323148/so-halten-sie-obst-und-gemuese-laenger-frisch.html"],
+};
+const lgQ = (...k) => hmQ(...k);
+
+const LG_ABSCHNITTE = [
+  { id: "regeln", icon: "i-check", titel: "Grundregeln", html: () => `
+    <ul>
+      <li><b>Nur Gesundes einlagern:</b> unbeschädigt, ohne Druckstellen oder Fäulnis – Verletzungen beschleunigen den Stoffwechsel und laden Fäulnis ein. Deshalb vorsichtig ernten. ${lgQ("sachsen_wg", "dreschflegel")}</li>
+      <li><b>Wurzel- und Knollengemüse nicht waschen</b> – etwas anhaftende Erde schadet nicht. Laub abdrehen. ${lgQ("sachsen_wg")} Waschen und Zerkleinern erst kurz vor dem Essen. ${lgQ("bzfe")}</li>
+      <li><b>Ethylen (Reifegas) beachten:</b> Äpfel, Birnen, Aprikosen, Pfirsiche und Tomaten geben viel davon ab. Es lässt empfindliches Obst und Gemüse schneller welken oder gelb werden – z. B. Gurken, Kiwis, Weißkohl, Chinakohl. Deshalb Äpfel und Birnen getrennt lagern. ${lgQ("sachsen_og", "bzfe", "bmluk_eth")}</li>
+      <li>Neben Äpfeln werden <b>Möhren bitter</b>, Kartoffeln treiben schneller aus. ${lgQ("sachsen_wg", "dpa_miete")}</li>
+      <li><b>Kälteempfindlich</b> und deshalb nicht für den Kühlschrank: Tomate, Gurke, Zucchini, Paprika, Aubergine, Kürbis, Kartoffel, Zwiebel (dazu Südfrüchte). ${lgQ("bzfe")}</li>
+      <li><b>Regelmäßig nachsehen</b> und Angefaultes sofort aussortieren – sonst steckt es den Rest an. ${lgQ("sachsen_wg", "dreschflegel")}</li>
+    </ul>` },
+  { id: "kuehlschrank", icon: "i-frost", titel: "Im Kühlschrank", html: () => `
+    <ul>
+      <li><b>Wo ist es wie kalt?</b> Am kältesten ist das unterste Fach direkt über dem Gemüsefach (je nach Gerät etwa 2–4 °C) – das ist der Platz für Fleisch und Fisch, nicht für Gemüse. Der Kühlschrank sollte auf höchstens 7 °C eingestellt sein; die Türfächer sind am wenigsten kalt. ${lgQ("bfr_kuehl", "test_kuehl")}</li>
+      <li><b>Gemüsefach:</b> Dort halten sich Gemüse, Salat und Obst am längsten. ${lgQ("mlr_bw", "test_kuehl")}</li>
+      <li><b>Feuchtes Tuch:</b> Spinat, Mangold, Kräuter, Radieschen, Rettich und Möhren bleiben in einem feuchten Tuch oder Folienbeutel länger knackig. ${lgQ("bzfe")}</li>
+      <li><b>Salat:</b> ins Gemüsefach, ideal sind etwa 5 °C und hohe Luftfeuchte – so bis zu 5 Tage. Kopfsalat bleibt frischer, wenn der angeschnittene Strunk in etwas Wasser steht und die Blätter trocken bleiben. ${lgQ("bmluk")} Oder locker in ein feuchtes Tuch gewickelt; braune und faulige Blätter vorher entfernen. ${lgQ("tonline")}</li>
+      <li><b>Radieschen, Möhren, Kohlrabi:</b> Grün und bei Radieschen die Wurzeln abschneiden. Radieschen in ein feuchtes Küchentuch; schlaffe Radieschen werden im Wasserbad wieder knackig. ${lgQ("bmluk", "dreschflegel")}</li>
+      <li><b>Wurzelgemüse im Kühlschrank</b> (Möhren, Rote Bete, Sellerie, Pastinaken): in Folie im Gemüsefach bis etwa 3 Wochen; die Folie ab und zu öffnen, sonst fault es. ${lgQ("bmluk")}</li>
+      <li><b>Kräuter:</b> Petersilie, Schnittlauch, Dill und Koriander locker in ein leicht feuchtes (nicht nasses) Tuch wickeln und in einer Dose ins Gemüsefach; Rosmarin, Thymian und Salbei brauchen weniger Feuchte. Nicht ins Wasser stellen. ${lgQ("oeko_kraut", "mlr_bw")}</li>
+      <li><b>Basilikum</b> ist die Ausnahme: Im Kühlschrank werden die Blätter schnell dunkel. Stängel wie Schnittblumen in ein Glas Wasser, bei Zimmertemperatur. ${lgQ("oeko_kraut")}</li>
+      <li><b>Beeren</b> ungewaschen in einer flachen Schale, nicht im eigenen Saft oder Kondenswasser liegen lassen. Himbeeren und Erdbeeren halten im Kühlschrank nur etwa 2 Tage. ${lgQ("bmluk", "bzfe")}</li>
+      <li><b>Rhabarber</b> in ein feuchtes Tuch ins Gemüsefach. ${lgQ("bmluk")}</li>
+      <li><b>Kälteempfindliches</b> nur kurz in den Kühlschrank, wenn es danach schnell gegessen wird: Paprika 1–3 Tage im Gemüsefach. ${lgQ("bzfe")}</li>
+    </ul>` },
+  { id: "keller", icon: "i-vorrat", titel: "Im Keller, in der Garage, auf dem Balkon", html: () => `
+    <p>Gemüse hat beim Lagern vier ganz unterschiedliche Wünsche:</p>
+    <table class="hm-tab"><thead><tr><th>Gruppe</th><th>Bedingungen</th></tr></thead><tbody>
+      <tr><td><b>Kühl und feucht:</b> Möhren, Pastinaken, Rote Bete, Sellerie, Winterrettich, Kohlrabi, Kohl, Lauch</td><td>so kalt wie möglich, aber frostfrei (knapp über 0 °C, höchstens etwa 7 °C), sehr hohe Luftfeuchte (85–95 % und mehr), dunkel, etwas Luftaustausch ${lgQ("sachsen_wg", "dreschflegel", "swr_wurzel")}</td></tr>
+      <tr><td><b>Kühl, dunkel, mäßig feucht:</b> Kartoffeln</td><td>etwa 4–6 °C, dunkel (Licht macht sie grün und giftig), luftig, getrennt von Obst und Zwiebeln ${lgQ("dreschflegel", "dpa_miete", "bmluk")}</td></tr>
+      <tr><td><b>Trocken und luftig:</b> Zwiebeln, Schalotten, Knoblauch</td><td>trocken, luftig, dunkel – in Netzen, Körben oder als Zopf aufgehängt, z. B. auf dem Dachboden; nie in den Kühlschrank ${lgQ("bmluk", "dreschflegel")}</td></tr>
+      <tr><td><b>Eher warm und trocken:</b> Kürbis</td><td>nur ausgereifte, unverletzte Früchte; weich unterlegt oder in Netzen, gut 10–16 °C ${lgQ("dreschflegel", "bmluk")}</td></tr>
+    </tbody></table>
+    <ul>
+      <li><b>Kiste mit Sand:</b> Ist der Keller zu warm oder zu trocken, treibt Wurzelgemüse aus. Dann Möhren, Rote Bete oder Sellerie lagenweise in leicht feuchten Sand (oder Sägespäne) legen, sodass sich die Stücke nicht berühren, und ganz mit Sand bedecken. Den Sand ab und zu befeuchten – feucht, nicht nass. ${lgQ("swr_wurzel", "oeko_sand", "dreschflegel")}</li>
+      <li>Rote Bete: den Wurzelschwanz dranlassen; Sellerie: 1–2 cm Seitenwurzeln stehen lassen. ${lgQ("sachsen_wg")}</li>
+      <li><b>Einschlagen:</b> Sellerie, Kohlrabi, Kohl und Steckrüben mit dem Wurzelballen in Erde, Sand oder Sägespäne „pflanzen“; Sellerie und Kohlrabi etwas trockener halten. Bei Kohl jede Woche faule Außenblätter abnehmen. ${lgQ("dreschflegel")}</li>
+      <li><b>Lauch</b> dicht an dicht in den Keller stellen, in ein feuchtes Tuch geschlagen. ${lgQ("bmluk")}</li>
+      <li><b>Chinakohl und Endivie:</b> jeden Kopf einzeln in Papier wickeln und aufrecht in eine Kiste stellen – so halten sie Wochen. ${lgQ("bmluk", "dreschflegel")}</li>
+      <li><b>Äpfel und Birnen</b> einlagig, ohne dass sie sich berühren, getrennt von Gemüse. ${lgQ("bmluk")}</li>
+      <li><b>Garage oder Balkon:</b> eine Kiste mit Stroh dämmen und bei Frost besonders gut schützen. ${lgQ("dpa_miete")}</li>
+      <li>Grüne Tomaten und Paprika vor dem ersten Frost hereinholen und warm nachreifen lassen; dabei auf Fäulnis achten. ${lgQ("dreschflegel")}</li>
+    </ul>` },
+  { id: "erdmiete", icon: "i-garten", titel: "Erdmiete bauen", html: () => `
+    <p>Eine Erdmiete ist eine Grube im Garten, in der Wurzel- und Knollengemüse wie in einem Erdkeller kühl und feucht überwintert. Sie lohnt sich, wenn kein passender Keller da ist. ${lgQ("test_erd", "dpa_lag")}</p>
+    <p><b>Geeignet:</b> Möhren, Steckrüben, Sellerie, Rote Bete, Pastinaken, Kohlrabi, Kohl und Kartoffeln. ${lgQ("test_erd", "dpa_miete", "dreschflegel")}</p>
+    <ol class="lg-schritte">
+      <li><b>Platz wählen:</b> halbschattig, etwas erhöht, wo Regenwasser abfließt – ideal nah am Haus unter einem Dachüberstand. ${lgQ("dpa_lag", "dpa_miete")}</li>
+      <li><b>Grube ausheben:</b> etwa 40–70 cm tief, je nach Menge auch so breit. ${lgQ("dpa_lag", "swr_wurzel")}</li>
+      <li><b>Boden:</b> etwa 5 cm Sand als Drainage, darauf engmaschigen Kaninchendraht gegen Wühlmäuse. ${lgQ("dpa_miete", "swr_wurzel")}</li>
+      <li><b>Einschichten:</b> eine Lage Stroh oder Sand, dann das Gemüse nebeneinander, sodass sich die Stücke möglichst nicht berühren; Hohlräume mit Sand füllen. Lage um Lage wiederholen, oben mit Sand abschließen – er hält die Feuchte. ${lgQ("dpa_miete", "test_erd", "oeko_sand")}</li>
+      <li><b>Abdecken:</b> Stroh, darauf Bretter und eine Schicht Erde oder Reisig. Kommt starker Frost, mehr Stroh nachlegen oder mit Noppenfolie abdecken. ${lgQ("dpa_miete", "sachsen_wg", "test_erd")}</li>
+      <li><b>Lüften und kontrollieren:</b> an milden Tagen öffnen – zu trocken lässt das Gemüse schrumpeln, zu feucht faulen. Bei der Entnahme Angefaultes mitnehmen; Erfrorenes heraussuchen, bevor es auftaut. ${lgQ("dpa_miete", "sachsen_wg")}</li>
+    </ol>
+    <p><b>Einfacher: vergrabener Behälter.</b> Eine alte Waschmaschinentrommel, eine Tonne oder ein großer Eimer mit Deckel wird z. B. in einem abgeernteten Beet eingegraben, so dass der Deckel gut erreichbar bleibt. Unten Sand, dann das Gemüse, oben wieder Sand; Deckel und Metall halten Mäuse fern. Bei Frost Deckel mit Stroh, Laub oder Noppenfolie abdecken. ${lgQ("test_erd", "sachsen_wg", "dreschflegel")}</p>
+    <p class="klein leise">Ernte fürs Lager möglichst spät, aber vor den ersten starken Frostnächten. ${lgQ("sachsen_wg")}</p>` },
+  { id: "beet", icon: "i-frost", titel: "Im Beet lassen", html: () => `
+    <ul>
+      <li>Manches Wintergemüse bleibt einfach stehen und wird nach Bedarf geerntet: <b>Grünkohl, Rosenkohl, Lauch, Feldsalat, Spinat, Schwarzwurzel, Topinambur</b>. Geerntet wird an frostfreien Tagen. ${lgQ("dreschflegel", "sachsen_wg")}</li>
+      <li><b>Topinambur</b> verträgt Frost und hält sich im Boden besser als ausgegraben – erst ernten, wenn man ihn braucht. ${lgQ("swr_wurzel")}</li>
+      <li><b>Pastinake</b> gilt meist als winterhart, laut Sächsischer Gartenakademie aber nur eingeschränkt (siehe „Unterschiedliche Angaben“). ${lgQ("swr_wurzel", "sachsen_wg")}</li>
+      <li><b>Schutz:</b> dicke Schicht Laub oder Stroh, Anhäufeln oder Vlies – Vlies spätestens bei unter −10 °C. Dort fühlen sich allerdings auch Mäuse wohl. ${lgQ("dreschflegel", "sachsen_wg")}</li>
+      <li>Hast du <b>Wühlmäuse</b> im Garten, Topinambur und Pastinaken lieber ernten und im Keller in Sand lagern. ${lgQ("dreschflegel")}</li>
+      <li>Möhren, Sellerie, Rote Bete und Kohlrabi gehören vor dem Frost ins Lager. ${lgQ("sachsen_wg")}</li>
+    </ul>` },
+];
+
+/* Lagertabelle: id (Pflanze), wo, wie, ungefähr wie lange, Quellen */
+const LG_TABELLE = [
+  ["apfel", "Keller, getrennt von Gemüse", "1–3 °C, 85–90 % Luftfeuchte, einlagig", "3–4 Monate", ["bmluk", "bzfe"]],
+  ["aubergine", "Raum, nicht Kühlschrank", "kälteempfindlich", "", ["bmluk", "bzfe"]],
+  ["birne", "Keller, getrennt von Gemüse", "wie Äpfel", "1–3 Monate", ["bmluk", "bzfe"]],
+  ["blumenkohl", "Gemüsefach", "in Folie, Druckstellen vermeiden", "2–3 Tage bis 1 Woche", ["bmluk", "bzfe"]],
+  ["brokkoli", "Gemüsefach", "in Folie; lieber blanchieren und einfrieren als lange lagern", "2–3 Tage bis 1 Woche", ["bmluk", "bzfe"]],
+  ["buschbohne", "Gemüsefach", "im feuchten Tuch", "etwa 2 Tage bis 1 Woche", ["bmluk", "bzfe"]],
+  ["chinakohl", "Keller", "Kopf einzeln in Papier, aufrecht in Kiste; vor Ethylen schützen", "4–6 Wochen (laut BMLUK auch Monate)", ["bmluk", "dreschflegel", "bzfe"]],
+  ["endivie", "Keller", "wie Chinakohl, oder kopfüber aufgehängt", "Wochen", ["bmluk"]],
+  ["erbse", "Gemüsefach", "in Folie", "etwa 1 Woche", ["bzfe"]],
+  ["erdbeere", "Kühlschrank", "ungewaschen, flach", "1 Tag (Raum) bis 2 Tage", ["bzfe", "bmluk"]],
+  ["fenchel", "Gemüsefach", "Druckstellen vermeiden", "etwa 1 Woche", ["bmluk", "bzfe"]],
+  ["gruenkohl", "Beet", "nach Bedarf ernten", "den Winter über", ["dreschflegel"]],
+  ["gurke", "Raum, nicht Kühlschrank", "kälteempfindlich; nicht neben Tomaten, Äpfeln", "etwa 1 Woche", ["bzfe", "bmluk"]],
+  ["himbeere", "Kühlschrank", "ungewaschen, flach", "1 Tag (Raum) bis 2 Tage", ["bzfe", "bmluk"]],
+  ["kartoffel", "Keller", "4–6 °C, dunkel, 90–95 % Luftfeuchte, ungewaschen; nicht neben Obst und Zwiebeln", "bis 8 Monate", ["dreschflegel", "dpa_miete", "oeko_kart"]],
+  ["knoblauch", "trocken, luftig", "kühl und dunkel, nicht Kühlschrank", "einige Wochen", ["bmluk", "bzfe"]],
+  ["kohlrabi", "Gemüsefach oder Keller", "Blätter ab; im Keller mit Wurzel in Sand, eher trocken", "bis 2 Wochen (Kühlschrank)", ["bzfe", "dreschflegel"]],
+  ["kopfkohl", "Keller oder Gemüsefach", "dunkel, kühl; mit Wurzel einschlagen, faule Außenblätter abnehmen", "Sommerkohl 5 Tage bis 3 Wochen, Winterkohl mehrere Monate", ["bzfe", "bmluk", "dreschflegel"]],
+  ["kopfsalat", "Gemüsefach", "5 °C, feucht; Strunk in etwas Wasser oder feuchtes Tuch", "bis 5 Tage", ["bmluk", "tonline"]],
+  ["kuerbis", "Raum oder Keller, trocken", "nur reife Früchte, 10–16 °C, weich unterlegt", "Monate, Moschuskürbis bis 12", ["dreschflegel", "bmluk", "bzfe"]],
+  ["lauch", "Beet oder Keller", "im Keller dicht an dicht im feuchten Tuch", "den Winter über (Beet)", ["dreschflegel", "bmluk"]],
+  ["mangold", "Gemüsefach", "feuchtes Tuch oder Folie", "bis 2 Tage", ["bzfe"]],
+  ["moehre", "Keller, Erdmiete, Gemüsefach", "knapp über 0 °C, sehr feucht, in Sand; Grün ab; nicht neben Äpfeln", "den Winter über (Sand, Erdmiete) · bis 3 Wochen (Kühlschrank)", ["sachsen_wg", "swr_wurzel", "bmluk"]],
+  ["paprika", "Raum oder kurz Gemüsefach", "kälteempfindlich, ideal 5–10 °C", "1–3 Tage im Kühlschrank", ["bzfe", "bmluk"]],
+  ["pastinake", "Beet, Keller oder Erdmiete", "wie Möhren; bei Wühlmäusen ernten", "Winter", ["swr_wurzel", "dreschflegel"]],
+  ["radieschen", "Gemüsefach", "Grün und Wurzeln ab, feuchtes Tuch", "etwa 1 Woche", ["bmluk", "bzfe"]],
+  ["rettich", "Keller (Winterrettich) oder Gemüsefach", "im Keller in Sand, im Kühlschrank im feuchten Tuch", "3–4 Tage (Kühlschrank)", ["dreschflegel", "bmluk"]],
+  ["rhabarber", "Gemüsefach", "feuchtes Tuch, Blätter ab", "", ["bmluk", "dreschflegel"]],
+  ["rosenkohl", "Beet", "nach Bedarf ernten", "den Winter über", ["dreschflegel"]],
+  ["rote_bete", "Keller, Erdmiete", "wie Möhren, in Sand; Wurzelschwanz dran", "den Winter über (Sand, Erdmiete)", ["sachsen_wg", "swr_wurzel"]],
+  ["schalotte", "trocken, luftig", "wie Zwiebeln", "", ["dreschflegel"]],
+  ["sellerie", "Keller, Erdmiete, Gemüsefach", "in Sand, etwas trockener; Seitenwurzeln 1–2 cm dran", "bis 2 Wochen (Kühlschrank)", ["sachsen_wg", "dreschflegel", "bzfe"]],
+  ["spinat", "Gemüsefach oder Beet", "feuchtes Tuch oder Folie", "bis 2 Tage", ["bzfe", "dreschflegel"]],
+  ["tomate", "Raum, nicht Kühlschrank", "unter 12 °C leidet das Aroma; getrennt lagern (Ethylen)", "einige Tage", ["dreschflegel", "bzfe"]],
+  ["topinambur", "Beet", "erst bei Bedarf ernten", "den Winter über", ["swr_wurzel"]],
+  ["zucchini", "Raum oder Gemüsefach", "kälteempfindlich, nie unter 5 °C", "bis 1 Woche", ["bmluk", "bzfe"]],
+  ["zwiebel", "trocken, luftig, dunkel", "Netz, Korb oder Zopf; nicht Kühlschrank, nicht neben Kartoffeln", "mehrere Wochen", ["bmluk", "bzfe", "dreschflegel"]],
+];
+const LG_KRAEUTER = [["Im Kühlschrank locker in einem leicht feuchten Tuch in einer Dose; Rosmarin, Thymian, Salbei trockener. Etwa 1 Woche, Dill nur wenige Tage.", "oeko_kraut"]];
+
+const LG_WIDERSPRUECHE = [
+  "Kartoffeln: Dreschflegel und dpa nennen 4–6 °C, die Sächsische Gartenakademie rät, nicht unter 5 °C zu gehen. Bei Kälte werden Kartoffeln süß, bei Wärme keimen sie – um 5 °C passt also für beide.",
+  "Äpfel: Das österreichische Ministerium nennt 1–3 °C, das BZfE einen kühlen Keller mit etwa 12 °C (dann 3–4 Monate). Kälter hält länger; wichtig ist bei beiden: getrennt von Gemüse.",
+  "Kürbis: Dreschflegel nennt über 10 °C, das österreichische Ministerium 12–16 °C, eine dpa-Meldung 8–10 °C. Einig sind sich alle: nur reife Früchte und besser zu warm als zu kalt, Kälte lässt sie faulen.",
+  "Zucchini: Das österreichische Ministerium hält bis zu 1 Woche im Gemüsefach für möglich, das BZfE zählt Zucchini zu den kälteempfindlichen Gemüsen (nur kurz in den Kühlschrank, wenn sie bald gegessen werden).",
+  "Pastinake im Beet: Planet Wissen (SWR) und Dreschflegel zählen sie zum Wintergemüse, das im Boden bleiben kann; die Sächsische Gartenakademie schreibt „nur eingeschränkt“.",
+  "Kräuter: Das Ministerium Ländlicher Raum Baden-Württemberg rät, Kräuter nicht ins Wasser zu stellen, sondern im Behälter in den Kühlschrank. Öko-Test macht bei Basilikum eine Ausnahme: ins Wasserglas, bei Zimmertemperatur, weil die Blätter im Kühlschrank dunkel werden.",
+  "Brokkoli und Blumenkohl: Das österreichische Ministerium nennt bis 3 Tage, das BZfE etwa eine Woche im Gemüsefach. Brokkoli verliert warm gelagert schnell Vitamin C – lieber früh essen oder einfrieren.",
+  "Erdmiete: Mein schöner Garten (über dpa) nennt 40–60 cm Tiefe, Planet Wissen (SWR) 50–70 cm.",
+  "Zwiebeln: Die meisten Quellen schreiben „kühl, trocken, luftig“, eine dpa-Meldung nennt über 12 °C. Wichtiger als die genaue Zahl ist trocken und luftig – in feuchter Kälte treiben und schimmeln sie.",
+];
+
+function lagernSeite(main) {
+  const pfl = id => pflanzeVon(id);
+  main.insertAdjacentHTML("beforeend", `
+    <div class="karte"><p style="margin:0">So hält die Ernte frisch am längsten – im Kühlschrank, im Keller, in der Erdmiete oder einfach im Beet. Einfrieren, Einkochen und Fermentieren stehen unter <a href="#vorrat/haltbar">Haltbarmachen</a>. Die Quelle steht jeweils dahinter.</p></div>
+    <div class="hm-abschnitte">${LG_ABSCHNITTE.map(a => `<details class="karte hm-abschnitt" data-hm="lg-${a.id}" ${VR.offen === "lg-" + a.id ? "open" : ""}><summary><h2>${icon(a.icon)} ${a.titel}</h2></summary><div class="hm-inhalt">${a.html()}</div></details>`).join("")}
+    <details class="karte hm-abschnitt" data-hm="lg-tabelle" ${VR.offen === "lg-tabelle" ? "open" : ""}><summary><h2>${icon("i-liste")} Lagertabelle von A bis Z</h2></summary><div class="hm-inhalt">
+      <p class="klein leise">Richtwerte für frische, gesunde Ware. Die Pflanze anklicken für die Pflanzenkarte.</p>
+      <div class="lg-tab-wrap"><table class="hm-tab lg-tab"><thead><tr><th>Was</th><th>Wo</th><th>Wie</th><th>Ungefähr</th></tr></thead><tbody>
+      ${LG_TABELLE.filter(([id]) => pfl(id)).sort((x, y) => pfl(x[0]).name.localeCompare(pfl(y[0]).name, "de")).map(([id, wo, wie, dauer, q]) => `<tr><td><a href="#wissen/pflanze/${id}">${esc(pfl(id).name)}</a></td><td data-l="Wo">${esc(wo)}</td><td data-l="Wie">${esc(wie)} ${lgQ(...q)}</td><td data-l="Ungefähr">${esc(dauer || "–")}</td></tr>`).join("")}
+      </tbody></table></div></div></details></div>
+    <div class="karte hinweis-karte"><h2>${icon("i-warnung")} Unterschiedliche Angaben</h2><ul>${LG_WIDERSPRUECHE.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>
+    <div class="karte"><h2>${icon("i-quellen")} Quellen</h2><ul class="quellen">${Object.values(LG_QUELLEN).map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul></div>`);
+  $$(".hm-abschnitt").forEach(d => d.addEventListener("toggle", () => { if (d.open) VR.offen = d.dataset.hm; }));
+}
+/* Lagertipp für die Pflanzenkarte */
+function lagerTipps(p) {
+  const z = LG_TABELLE.find(r => r[0] === p.id);
+  if (z) return [[`${z[1][0].toUpperCase() + z[1].slice(1)}: ${z[2]}${z[3] ? ` – ${z[3]}` : ""}.`, z[4]]];
+  if (p.gruppe === "Kräuter") return p.id === "basilikum" ? [["Nicht in den Kühlschrank: Stängel wie Schnittblumen ins Wasserglas, bei Zimmertemperatur; hält nur wenige Tage.", "oeko_kraut"]] : LG_KRAEUTER;
+  if (["johannisbeere", "stachelbeere", "heidelbeere", "brombeere"].includes(p.id)) return [["Ungewaschen in flacher Schale im Kühlschrank, etwa 2–10 Tage.", "bmluk"]];
+  if (["suesskirsche", "sauerkirsche"].includes(p.id)) return [["Mit Stiel im Kühlschrank, 2–3 Tage.", "bmluk"]];
+  if (["pflaume", "pfirsich"].includes(p.id)) return [["Im Kühlschrank, getrennt (ethylenempfindlich), etwa 2–10 Tage.", "bmluk"]];
+  return [];
+}
+
 /* ---------- Seite ---------- */
-const VR_TEILE = [["saatgut", "i-saat", "Saatgut"], ["haltbar", "i-vorrat", "Haltbarmachen"], ["rezepte", "i-notiz", "Rezepte"]];
+const VR_TEILE = [["saatgut", "i-saat", "Saatgut"], ["lagern", "i-ernte", "Lagern"], ["haltbar", "i-vorrat", "Haltbarmachen"], ["rezepte", "i-notiz", "Rezepte"]];
 let VR = { filter: "alle", leere: false, rText: "", rArt: "alle", offen: null };
 
 function vorratSeite(main) {
@@ -3714,6 +3885,7 @@ function vorratSeite(main) {
   seitentitel(main, "Vorrat");
   main.insertAdjacentHTML("beforeend", `<div class="unternav">${VR_TEILE.map(([k, ic, n]) => `<a href="#vorrat/${k}" class="${teil === k ? "an" : ""}">${icon(ic)} ${n}</a>`).join("")}</div>`);
   if (teil === "haltbar") return haltbarSeite(main);
+  if (teil === "lagern") return lagernSeite(main);
   if (teil === "rezepte") return rezeptSeite(main);
   saatgutSeite(main);
 }
@@ -3847,7 +4019,7 @@ async function keimprobe(s) {
 /* ---------- Haltbarmachen ---------- */
 function haltbarSeite(main) {
   main.insertAdjacentHTML("beforeend", `
-    <div class="karte"><p style="margin:0">Grundlagen und Sicherheitsregeln zum Haltbarmachen der Ernte. Rezepte sammelst du unter <a href="#vorrat/rezepte">Rezepte</a>. Die Werte stammen von Behörden und Verbraucherzentralen; die Quelle steht jeweils dahinter.</p></div>
+    <div class="karte"><p style="margin:0">Grundlagen und Sicherheitsregeln zum Haltbarmachen der Ernte. Frisch lagern (Kühlschrank, Keller, Erdmiete) steht unter <a href="#vorrat/lagern">Lagern</a>, Rezepte sammelst du unter <a href="#vorrat/rezepte">Rezepte</a>. Die Werte stammen von Behörden und Verbraucherzentralen; die Quelle steht jeweils dahinter.</p></div>
     <label class="schalter-klein hm-schalter"><input type="checkbox" id="hm-druck" ${D.einstellungen.druckeinkocher ? "checked" : ""}> Ich habe einen Druckeinkochtopf</label>
     ${HM_WARNUNG()}
     <div class="hm-abschnitte">${HM_ABSCHNITTE.map(a => `<details class="karte hm-abschnitt" data-hm="${a.id}" ${VR.offen === a.id ? "open" : ""}><summary><h2>${icon(a.icon)} ${a.titel}</h2></summary><div class="hm-inhalt">${a.html()}</div></details>`).join("")}</div>
@@ -3955,12 +4127,13 @@ async function rezeptBearbeiten(alt) {
 
 /* ---------- Pflanzenkarte und Startseite ---------- */
 function vorratKarteHTML(p) {
-  const tipps = hmHinweise(p), saat = (D.saatgut || []).filter(s => s.pflanze === p.id && !s.leer), rez = (D.rezepte || []).filter(r => rezeptPflanzen(r).some(x => x.id === p.id));
+  const tipps = hmHinweise(p), lager = lagerTipps(p), saat = (D.saatgut || []).filter(s => s.pflanze === p.id && !s.leer), rez = (D.rezepte || []).filter(r => rezeptPflanzen(r).some(x => x.id === p.id));
   return `<div class="karte"><h2>${icon("i-vorrat")} Vorrat und Haltbarmachen</h2>
-    ${tipps.length ? `<ul class="vr-tipps">${tipps.map(([t, q]) => `<li>${esc(t)}${q ? ` ${hmQ(q)}` : ""}</li>`).join("")}</ul>` : ""}
+    ${lager.length ? `<div class="nb-gruppe"><div class="nb-titel">Frisch lagern</div><ul class="vr-tipps">${lager.map(([t, q]) => `<li>${esc(t)}${q ? ` ${hmQ(...[].concat(q))}` : ""}</li>`).join("")}</ul></div>` : ""}
+    ${tipps.length ? `<div class="nb-gruppe"><div class="nb-titel">Haltbarmachen</div><ul class="vr-tipps">${tipps.map(([t, q]) => `<li>${esc(t)}${q ? ` ${hmQ(q)}` : ""}</li>`).join("")}</ul></div>` : ""}
     <div class="nb-gruppe"><div class="nb-titel">Mein Saatgut</div>${saat.length ? saat.map(s => { const st = keimStatus(s); return `<div class="klein">${s.sorte ? `<b>${esc(s.sorte)}</b> · ` : ""}${s.jahr || "?"} · <span class="sg-status ${st.stufe}">${esc(st.text)}</span></div>`; }).join("") : `<span class="klein leise">keins eingetragen</span>`}</div>
     ${rez.length ? `<div class="nb-gruppe"><div class="nb-titel">Meine Rezepte</div>${rez.map(r => `<a class="chip" href="#vorrat/rezepte?r=${r.id}">${esc(r.titel)}</a>`).join("")}</div>` : ""}
-    <div class="knopfreihe" style="justify-content:flex-start"><button class="knopf" id="vr-saat-pf">${icon("i-plus")} Saatgut eintragen</button><a class="knopf text" href="#vorrat/haltbar">Haltbarmachen →</a></div></div>`;
+    <div class="knopfreihe" style="justify-content:flex-start"><button class="knopf" id="vr-saat-pf">${icon("i-plus")} Saatgut eintragen</button><a class="knopf text" href="#vorrat/lagern">Lagern →</a><a class="knopf text" href="#vorrat/haltbar">Haltbarmachen →</a></div></div>`;
 }
 function startVorratHTML() {
   const aktiv = saatAktiv(); if (!aktiv.length) return "";
@@ -4635,14 +4808,15 @@ const SEITEN = {
           <p><b>Jauchen:</b> Unter <b>Wissen → Pflanzenschutz → Jauchen &amp; Brühen</b> stehen Anleitungen für Brennnesseljauche, Brennnessel-Kaltwasserauszug und -Brühe gegen Blattläuse sowie Beinwelljauche – mit Mengen, Verdünnung und den Stellen, an denen die Quellen voneinander abweichen.</p>
           <p><b>Quellen:</b> Unter <b>Wissen → Quellen</b> steht, woher die Angaben stammen. Alle Texte sind in eigenen Worten geschrieben.</p>
         </div></details>
-        <details><summary>Vorrat: Saatgut, Haltbarmachen, Rezepte</summary><div>
+        <details><summary>Vorrat: Saatgut, Lagern, Haltbarmachen, Rezepte</summary><div>
           <p><b>Saatgut:</b> Unter <b>Vorrat → Saatgut</b> trägst du deine Samentüten ein: Pflanze, Sorte, Marke, Menge, Jahr und Herkunft. Beim Jahr geht auch ein Wirtschaftsjahr wie „2024/2025“ – dann zählt das erste Jahr, in dem die Samen geerntet wurden. Steht auf der Tüte „keimfähig“ oder „haltbar bis“ (Monat und Jahr), trag das zusätzlich ein – es hat dann Vorrang; ab zwölf Monaten vor Ablauf wird der Eintrag gelb. Aus dem Alter und der Keimfähigkeit im Lexikon zeigt die App: <b>grün</b> keimt gut, <b>gelb</b> vor der Aussaat besser eine Keimprobe machen, <b>rot</b> vermutlich zu alt.</p>
           <ul>
             <li><b>Keimprobe:</b> 10 Samen auf feuchtes Küchenpapier, nach der Keimdauer zählen und unter „Keimprobe“ eintragen. Eine Probe aus diesem oder dem letzten Jahr ersetzt die Schätzung.</li>
             <li><b>Filter:</b> „Im … säen“ zeigt, was du diesen Monat vorziehen oder säen kannst; „Keimprobe empfohlen“ die gelben und roten Einträge. Leere Tüten mit „Aufgebraucht“ ausblenden.</li>
             <li>Die <b>Startseite</b> zeigt, was du aus deinem Vorrat diesen Monat säen kannst. Auf jeder <b>Pflanzenkarte</b> steht unter „Vorrat und Haltbarmachen“ dein Saatgut dieser Pflanze.</li>
           </ul>
-          <p><b>Haltbarmachen:</b> Grundlagen und Sicherheitsregeln zu Einfrieren, Einkochen, Fermentieren, Trocknen, Essig und Lagern, mit Quellen (BfR, Verbraucherzentralen). Wo sich Quellen widersprechen, steht es unten. Wichtig: Gemüse am besten unter Druck oder zweimal einkochen (wer einen Druckeinkochtopf hat, setzt oben das Häkchen – dann richten sich die Hinweise danach), und Gemüse oder Kräuter in Öl nicht auf Vorrat herstellen. Kurze Hinweise je Pflanze stehen auch auf der Pflanzenkarte.</p>
+          <p><b>Lagern:</b> wie die Ernte frisch am längsten hält – Grundregeln (z. B. Äpfel getrennt lagern wegen des Reifegases Ethylen), <b>im Kühlschrank</b> (wo es wie kalt ist, Salat und Kräuter im feuchten Tuch, was nicht hineingehört), <b>im Keller</b> (Sandkiste, Einschlagen, Zwiebeln und Kürbis), <b>Erdmiete bauen</b> Schritt für Schritt (auch als vergrabene Tonne oder Waschmaschinentrommel) und welches Wintergemüse <b>im Beet bleiben</b> kann. Dazu eine <b>Lagertabelle von A bis Z</b> mit Ort, Bedingungen und ungefährer Dauer. Jede Angabe hat ihre Quelle; Widersprüche stehen unter „Unterschiedliche Angaben“. Auf der Pflanzenkarte steht unter „Vorrat und Haltbarmachen“ der passende Lagertipp.</p>
+          <p><b>Haltbarmachen:</b> Grundlagen und Sicherheitsregeln zu Einfrieren, Einkochen, Fermentieren, Trocknen und Essig, mit Quellen (BfR, Verbraucherzentralen). Wo sich Quellen widersprechen, steht es unten. Wichtig: Gemüse am besten unter Druck oder zweimal einkochen (wer einen Druckeinkochtopf hat, setzt oben das Häkchen – dann richten sich die Hinweise danach), und Gemüse oder Kräuter in Öl nicht auf Vorrat herstellen. Kurze Hinweise je Pflanze stehen auch auf der Pflanzenkarte.</p>
           <p><b>Rezepte:</b> „＋ Rezept eintragen“ mit Titel, Art, Zutaten, Zubereitung, Haltbarkeit, Quelle und Notizen. Ein Tipp auf ein Rezept klappt es auf; dort kannst du es bearbeiten oder einzeln drucken. Pflanzen aus dem Lexikon, die in Titel oder Zutaten vorkommen, erkennt die App selbst – das Rezept steht dann auch auf der Pflanzenkarte. Bei Gemüse in Öl oder Gemüse zum Einkochen erscheint ein Sicherheitshinweis. Rezepte liegen nur in deinen Daten, nicht im öffentlichen Code.</p>
         </div></details>
         <details><summary>Planung</summary><div>

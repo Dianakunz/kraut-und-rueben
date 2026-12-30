@@ -13,7 +13,7 @@ Ein Gartenplaner als Web-App – für den Laptop und das Handy, ohne Anmeldung.
 - **Planung:** die nächste Saison im Voraus planen, mit Abgleich gegen den Saatgutvorrat, Termine (Pflanzen, Vorziehen, Nachsäen, Erntebeginn) als Kalenderdatei für Google, Apple & Co., und den Plan später übernehmen
 - **Chronik:** was wann gesät, gepflanzt, geerntet und notiert wurde; Rückblick auf den Garten an einem früheren Tag und ein druckbarer Bericht für Monat, Jahr oder einen eigenen Zeitraum – mit Gartenplan und Wetter
 - **Wissen:** Pflanzenlexikon mit Gemüse, Kräutern, Obst, essbaren Blüten und Gründüngung, Aussaatkalender, Übersichten zu Fruchtfolge, Mischkultur und Keimfähigkeit, eigene Sorten sowie Pflanzenschutz: häufige Schädlinge und Krankheiten und Anleitungen für Jauchen und Brühen
-- **Vorrat:** Saatgutvorrat mit Haltbarkeit und Keimprobe, Grundlagen zum Haltbarmachen, eigene Rezepte
+- **Vorrat:** Saatgutvorrat mit Haltbarkeit und Keimprobe, Lagern (Kühlschrank, Keller, Erdmiete, Lagertabelle), Grundlagen zum Haltbarmachen, eigene Rezepte
 
 ## Woher die Angaben stammen
 
