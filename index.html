@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.5.0 -->
+<!-- Kraut und Rüben · Version 1.5.1 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -871,7 +871,7 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.5.1";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -3854,7 +3854,7 @@ const LG_WIDERSPRUECHE = [
 function lagernSeite(main) {
   const pfl = id => pflanzeVon(id);
   main.insertAdjacentHTML("beforeend", `
-    <div class="karte"><p style="margin:0">So hält die Ernte frisch am längsten – im Kühlschrank, im Keller, in der Erdmiete oder einfach im Beet. Einfrieren, Einkochen und Fermentieren stehen unter <a href="#vorrat/haltbar">Haltbarmachen</a>. Die Quelle steht jeweils dahinter.</p></div>
+    <div class="karte"><p style="margin:0">So hält die Ernte am längsten frisch – im Kühlschrank, im Keller, in der Erdmiete oder einfach im Beet. Einfrieren, Einkochen und Fermentieren stehen unter <a href="#vorrat/haltbar">Haltbarmachen</a>. Die Quelle steht jeweils dahinter.</p></div>
     <div class="hm-abschnitte">${LG_ABSCHNITTE.map(a => `<details class="karte hm-abschnitt" data-hm="lg-${a.id}" ${VR.offen === "lg-" + a.id ? "open" : ""}><summary><h2>${icon(a.icon)} ${a.titel}</h2></summary><div class="hm-inhalt">${a.html()}</div></details>`).join("")}
     <details class="karte hm-abschnitt" data-hm="lg-tabelle" ${VR.offen === "lg-tabelle" ? "open" : ""}><summary><h2>${icon("i-liste")} Lagertabelle von A bis Z</h2></summary><div class="hm-inhalt">
       <p class="klein leise">Richtwerte für frische, gesunde Ware. Die Pflanze anklicken für die Pflanzenkarte.</p>
@@ -4815,7 +4815,7 @@ const SEITEN = {
             <li><b>Filter:</b> „Im … säen“ zeigt, was du diesen Monat vorziehen oder säen kannst; „Keimprobe empfohlen“ die gelben und roten Einträge. Leere Tüten mit „Aufgebraucht“ ausblenden.</li>
             <li>Die <b>Startseite</b> zeigt, was du aus deinem Vorrat diesen Monat säen kannst. Auf jeder <b>Pflanzenkarte</b> steht unter „Vorrat und Haltbarmachen“ dein Saatgut dieser Pflanze.</li>
           </ul>
-          <p><b>Lagern:</b> wie die Ernte frisch am längsten hält – Grundregeln (z. B. Äpfel getrennt lagern wegen des Reifegases Ethylen), <b>im Kühlschrank</b> (wo es wie kalt ist, Salat und Kräuter im feuchten Tuch, was nicht hineingehört), <b>im Keller</b> (Sandkiste, Einschlagen, Zwiebeln und Kürbis), <b>Erdmiete bauen</b> Schritt für Schritt (auch als vergrabene Tonne oder Waschmaschinentrommel) und welches Wintergemüse <b>im Beet bleiben</b> kann. Dazu eine <b>Lagertabelle von A bis Z</b> mit Ort, Bedingungen und ungefährer Dauer. Jede Angabe hat ihre Quelle; Widersprüche stehen unter „Unterschiedliche Angaben“. Auf der Pflanzenkarte steht unter „Vorrat und Haltbarmachen“ der passende Lagertipp.</p>
+          <p><b>Lagern:</b> wie die Ernte am längsten frisch bleibt – Grundregeln (z. B. Äpfel getrennt lagern wegen des Reifegases Ethylen), <b>im Kühlschrank</b> (wo es wie kalt ist, Salat und Kräuter im feuchten Tuch, was nicht hineingehört), <b>im Keller</b> (Sandkiste, Einschlagen, Zwiebeln und Kürbis), <b>Erdmiete bauen</b> Schritt für Schritt (auch als vergrabene Tonne oder Waschmaschinentrommel) und welches Wintergemüse <b>im Beet bleiben</b> kann. Dazu eine <b>Lagertabelle von A bis Z</b> mit Ort, Bedingungen und ungefährer Dauer. Jede Angabe hat ihre Quelle; Widersprüche stehen unter „Unterschiedliche Angaben“. Auf der Pflanzenkarte steht unter „Vorrat und Haltbarmachen“ der passende Lagertipp.</p>
           <p><b>Haltbarmachen:</b> Grundlagen und Sicherheitsregeln zu Einfrieren, Einkochen, Fermentieren, Trocknen und Essig, mit Quellen (BfR, Verbraucherzentralen). Wo sich Quellen widersprechen, steht es unten. Wichtig: Gemüse am besten unter Druck oder zweimal einkochen (wer einen Druckeinkochtopf hat, setzt oben das Häkchen – dann richten sich die Hinweise danach), und Gemüse oder Kräuter in Öl nicht auf Vorrat herstellen. Kurze Hinweise je Pflanze stehen auch auf der Pflanzenkarte.</p>
           <p><b>Rezepte:</b> „＋ Rezept eintragen“ mit Titel, Art, Zutaten, Zubereitung, Haltbarkeit, Quelle und Notizen. Ein Tipp auf ein Rezept klappt es auf; dort kannst du es bearbeiten oder einzeln drucken. Pflanzen aus dem Lexikon, die in Titel oder Zutaten vorkommen, erkennt die App selbst – das Rezept steht dann auch auf der Pflanzenkarte. Bei Gemüse in Öl oder Gemüse zum Einkochen erscheint ein Sicherheitshinweis. Rezepte liegen nur in deinen Daten, nicht im öffentlichen Code.</p>
         </div></details>
