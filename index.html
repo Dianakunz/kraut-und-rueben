@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kraut und Rüben · Version 1.5.1 -->
+<!-- Kraut und Rüben · Version 1.5.2 -->
 <html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -706,9 +706,12 @@ table.mk-tabelle{border-collapse:separate;border-spacing:3px;font-size:.88rem}
 .hm-abschnitt[open]>summary::after{content:"−"}
 .hm-inhalt{margin-top:10px}
 .hm-inhalt li{margin:6px 0}
-.hm-q{font-size:.8rem;color:var(--leise);white-space:nowrap}
+.hm-q{font-size:.8rem;color:var(--leise)}
+.hm-q a{white-space:nowrap}
 .hm-q a{color:var(--leise)}
 .hm-tab{border-collapse:collapse;margin:8px 0;font-size:.92rem}
+.hm-tab .hm-q{white-space:normal}
+.lg-gruppen td:first-child{white-space:normal}
 .hm-tab th,.hm-tab td{text-align:left;padding:5px 14px 5px 0;border-bottom:1px solid var(--linie)}
 .vr-tipps{margin:0 0 10px;padding-left:18px}.vr-tipps li{margin:4px 0}
 .rz-karte>summary{cursor:pointer;list-style:none}
@@ -871,7 +874,7 @@ table.tabelle th{font-weight:650;color:var(--leise)}
 /* ============================================================
    KRAUT UND RÜBEN – Gartenplaner
    ============================================================ */
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.5.2";
 const SPEICHER_SCHLUESSEL = "kur-daten";
 const WETTER_SCHLUESSEL = "kur-wetter";
 const DATEN_SCHEMA = 1;
@@ -3757,11 +3760,11 @@ const LG_ABSCHNITTE = [
     </ul>` },
   { id: "keller", icon: "i-vorrat", titel: "Im Keller, in der Garage, auf dem Balkon", html: () => `
     <p>Gemüse hat beim Lagern vier ganz unterschiedliche Wünsche:</p>
-    <table class="hm-tab"><thead><tr><th>Gruppe</th><th>Bedingungen</th></tr></thead><tbody>
-      <tr><td><b>Kühl und feucht:</b> Möhren, Pastinaken, Rote Bete, Sellerie, Winterrettich, Kohlrabi, Kohl, Lauch</td><td>so kalt wie möglich, aber frostfrei (knapp über 0 °C, höchstens etwa 7 °C), sehr hohe Luftfeuchte (85–95 % und mehr), dunkel, etwas Luftaustausch ${lgQ("sachsen_wg", "dreschflegel", "swr_wurzel")}</td></tr>
-      <tr><td><b>Kühl, dunkel, mäßig feucht:</b> Kartoffeln</td><td>etwa 4–6 °C, dunkel (Licht macht sie grün und giftig), luftig, getrennt von Obst und Zwiebeln ${lgQ("dreschflegel", "dpa_miete", "bmluk")}</td></tr>
-      <tr><td><b>Trocken und luftig:</b> Zwiebeln, Schalotten, Knoblauch</td><td>trocken, luftig, dunkel – in Netzen, Körben oder als Zopf aufgehängt, z. B. auf dem Dachboden; nie in den Kühlschrank ${lgQ("bmluk", "dreschflegel")}</td></tr>
-      <tr><td><b>Eher warm und trocken:</b> Kürbis</td><td>nur ausgereifte, unverletzte Früchte; weich unterlegt oder in Netzen, gut 10–16 °C ${lgQ("dreschflegel", "bmluk")}</td></tr>
+    <table class="hm-tab lg-tab lg-gruppen"><thead><tr><th>Gruppe</th><th>Bedingungen</th></tr></thead><tbody>
+      <tr><td><b>Kühl und feucht:</b> Möhren, Pastinaken, Rote Bete, Sellerie, Winterrettich, Kohlrabi, Kohl, Lauch</td><td data-l="Bedingungen">so kalt wie möglich, aber frostfrei (knapp über 0 °C, höchstens etwa 7 °C), sehr hohe Luftfeuchte (85–95 % und mehr), dunkel, etwas Luftaustausch ${lgQ("sachsen_wg", "dreschflegel", "swr_wurzel")}</td></tr>
+      <tr><td><b>Kühl, dunkel, mäßig feucht:</b> Kartoffeln</td><td data-l="Bedingungen">etwa 4–6 °C, dunkel (Licht macht sie grün und giftig), luftig, getrennt von Obst und Zwiebeln ${lgQ("dreschflegel", "dpa_miete", "bmluk")}</td></tr>
+      <tr><td><b>Trocken und luftig:</b> Zwiebeln, Schalotten, Knoblauch</td><td data-l="Bedingungen">trocken, luftig, dunkel – in Netzen, Körben oder als Zopf aufgehängt, z. B. auf dem Dachboden; nie in den Kühlschrank ${lgQ("bmluk", "dreschflegel")}</td></tr>
+      <tr><td><b>Eher warm und trocken:</b> Kürbis</td><td data-l="Bedingungen">nur ausgereifte, unverletzte Früchte; weich unterlegt oder in Netzen, gut 10–16 °C ${lgQ("dreschflegel", "bmluk")}</td></tr>
     </tbody></table>
     <ul>
       <li><b>Kiste mit Sand:</b> Ist der Keller zu warm oder zu trocken, treibt Wurzelgemüse aus. Dann Möhren, Rote Bete oder Sellerie lagenweise in leicht feuchten Sand (oder Sägespäne) legen, sodass sich die Stücke nicht berühren, und ganz mit Sand bedecken. Den Sand ab und zu befeuchten – feucht, nicht nass. ${lgQ("swr_wurzel", "oeko_sand", "dreschflegel")}</li>
